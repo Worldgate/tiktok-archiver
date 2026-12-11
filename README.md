@@ -149,6 +149,28 @@ discarded, so they're never downloaded again. `unblock` moves what's
 left back and starts archiving it again. Accounts the old scripts had
 blocked land in `mogul_blocked` when you migrate with `move`.
 
+## Your likes and favorites
+
+Heart videos as bookmarks, request your TikTok data (TXT or JSON, either
+works), then:
+
+```
+mogul.py tiktok likes --file ~/Downloads/TikTok_Data.zip
+mogul.py tiktok review
+# watch them; delete the folders you don't want
+mogul.py tiktok keep 7000000000000000003 --category aigen
+mogul.py tiktok update --name 7000000000000000003
+mogul.py tiktok download --name 7000000000000000003
+```
+
+The export only has video links, so each video is looked up first: ones
+from accounts you already archive or have blocked are skipped, the rest
+go into `<base>/mogul_review/tiktok/<account id>/` (set `review_folder`
+to an absolute path to put the pile on another drive). Your export file
+is never changed; what's been dealt with is kept in
+`mogul_userdata/tiktok/likes-done.jsonl`, so next month's export only
+fetches what's new, and folders you deleted don't come back.
+
 ## Actions
 
 | Action | What it does |
@@ -170,6 +192,9 @@ blocked land in `mogul_blocked` when you migrate with `move`.
 | `silent ID ...` | Mark videos as really silent (`--folder` takes IDs from filenames) |
 | `settings` | Show which settings files were read and where each category's files go (`--name`) |
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
+| `likes --file EXPORT` | Your likes/favorites export (the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--retry-dead`, `--dry-run`) |
+| `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
+| `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |
 
 ## Where things go
@@ -178,6 +203,8 @@ blocked land in `mogul_blocked` when you migrate with `move`.
 mogul_json/tiktok/<id>.json      the catalog: one file per account (back this up)
 mogul_userdata/tiktok/           private, tied to you
   cookies.txt                    your browser cookies
+  likes-done.jsonl               every liked/favorited video already dealt with
+  review/<id>.json               what each review-pile account came with
   blocked.json                   block list
   reports/                       one report per run
   state/                         latest raw listings (gzipped yt-dlp JSON), update queue
@@ -185,6 +212,7 @@ mogul_userdata/tiktok/           private, tied to you
 <base>/mogul_incoming/tiktok/<id>/      files waiting for move
 <base>/mogul_blocked/tiktok/<id>/       blocked accounts
 <base>/mogul_quarantine/tiktok/<id>/    files validate couldn't fix
+<base>/mogul_review/tiktok/<id>/        likes from accounts you don't archive (yet)
 ```
 
 None of these go to GitHub. `mogul_userdata/` is for anything specific to

@@ -50,7 +50,8 @@ def run(args, config):
     print("\nInside each base")
     for key in ("library_folder", "incoming_folder", "blocked_folder", "quarantine_folder"):
         print(f"  {key:<17} : {s.data.get(key)}")
-    print(f"\nfolder_template     : {s.folder_template}")
+    print(f"\nreview pile (likes) : {where(s.review_dir)}")
+    print(f"folder_template     : {s.folder_template}")
 
     cats = {}
     for acc in cat.all():

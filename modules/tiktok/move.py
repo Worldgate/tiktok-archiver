@@ -8,7 +8,8 @@ Also how files get in during migration: drop them in any drive's
 mogul_incoming/tiktok/<account id>/ and run move; it checks every drive.
 
 For each account it looks for the account's folder (plain or zero-padded
-ID, either works) in every drive's library, blocked and incoming folders,
+ID, either works) in every drive's library, blocked and incoming folders
+(and the likes review pile),
 plus any --from folders you give (e.g. a drive you've already taken out
 of the settings), and moves the files into the folder the settings point
 at now.
@@ -150,9 +151,10 @@ def run(args, config):
     if not accs:
         print("No accounts match.")
         return
-    # every drive's library, blocked and incoming folders, plus any --from
+    # every drive's library, blocked and incoming folders, the review pile,
+    # plus any --from
     roots = []
-    for r in s.library_roots + s.blocked_roots + s.incoming_roots:
+    for r in s.library_roots + s.blocked_roots + s.incoming_roots + [s.review_dir]:
         if r not in roots:
             roots.append(r)
     for extra in args.source or []:

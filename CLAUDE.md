@@ -42,7 +42,8 @@ truth; the DB is a disposable failsafe/speed-up, same rule as MOGUL).
   layering as MOGUL (`mogul.local.toml` overrides, gitignored).
 - **Folders use MOGUL's names** with a `tiktok` subfolder:
   `mogul_json/tiktok/`, and under each drive base `mogul_library/tiktok/`,
-  `mogul_incoming/tiktok/`, `mogul_blocked/tiktok/`, `mogul_quarantine/tiktok/`.
+  `mogul_incoming/tiktok/`, `mogul_blocked/tiktok/`, `mogul_quarantine/tiktok/`,
+  plus `mogul_review/tiktok/` (likes review pile, default base only).
 - **`mogul_userdata/` holds anything private or user-specific** (decided
   2026-11-07; meant to become a MOGUL-wide convention): `[core] userdata`,
   one subfolder per module. TikTok: `mogul_userdata/tiktok/` holds
@@ -96,6 +97,7 @@ modules/tiktok/
   download.py          download + skipped
   scan.py              catalog files already on disk
   validate.py          validate + silent
+  likes.py             likes (export → review pile), review, keep
 tools/
   list_to_ids.py       standalone helper (not a mogul.py action): old
                        "accounts.py list" output → <category>.txt ID files
@@ -234,6 +236,42 @@ tools/
   same as title), timestamp, duration, view/like/comment/repost/save
   counts, track/artist(s)/album, tags/categories, url, plus hashtags
   parsed from title+description. Thumbnails/CDN links skipped (expire).
+- **likes / review / keep** (built 2026-12-11, Mavrick's likes workflow:
+  he hearts AI videos at night as bookmarks). `likes --file` (repeatable)
+  reads the TXT export (`Date: ... UTC` / `Link: .../share/video/<id>/`
+  blocks), the JSON export (lists of {Date, Link} under a "Like List" /
+  "Favorite Videos" heading; sounds/hashtags ignored), or the whole zip
+  (picks the like/favorite video files out of it). Source = liked or
+  favorited from the file/heading name (`--source` forces one). A video on
+  both lists is one entry with both dates. The export has no account, so
+  each video gets `yt-dlp --dump-single-json --skip-download` first; then
+  in catalog → ARCHIVED (skipped, update gets it), blocked (catalog or
+  block list) → BLOCKED, else download into the **review pile**
+  `<default base>/mogul_review/tiktok/<folder_template>/` (setting
+  `review_folder`; absolute path = anywhere; no category yet, so not
+  [tiktok.drives]). Filenames = filename_template, so they drop straight
+  into the library. Every handled video is appended to
+  `mogul_userdata/tiktok/likes-done.jsonl` (not state/: deleting it would
+  re-download rejects): downloaded/archived/blocked/dead. Account/connection
+  errors aren't written (retried next run); `error_threshold` in a row
+  stops the run. `--retry-dead` retries dead ones. The export file is never
+  edited (decided 2026-12-11, replacing the earlier "mark lines # / !"
+  plan, since exports come as a zip). Per account in the pile:
+  `mogul_userdata/tiktok/review/<uid>.json` (handle, display name, each
+  video's listing fields, `fetched`, `likes: {liked, favorited}`, file
+  details). Leftover `<id>.mp4` from a cut-off run gets renamed next run.
+  Delay `likes_delay_min/max` (two requests per video).
+  **review**: accounts in the pile, most recently liked first, flags IN
+  CATALOG / BLOCKED; `--clean` forgets accounts whose folder he deleted
+  (rejecting = deleting the folder). **keep ID --category x**: creates the
+  account (no peek needed, details come from the review file;
+  `account.source = "likes review"`), merges each video's listing
+  (`complete=False`), copies `likes` onto the catalog video (new optional
+  field `videos.<id>.likes`), moves files into the library (right drive
+  for the category) and catalogs them like download's ALREADY HERE, then
+  deletes the review file. Then update + download for the full scrape.
+  `move` also looks in the review pile, so plain `add` + `move` works too
+  (without the like dates).
 - **import-old** `--from <old tiktok_metadata>` `[--dumps PATH ...]`:
   read-only on the old data. accounts.db → accounts (create, or fill in
   missing fields; current handle never replaced, old one added to

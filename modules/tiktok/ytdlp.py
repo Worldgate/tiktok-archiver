@@ -139,6 +139,26 @@ class Ytdlp:
         )
         return info
 
+    def video_info(self, url, timeout):
+        """Details of one video (no download). Returns (info, reason, level):
+        info is yt-dlp's JSON for it; on failure reason/level are as in
+        classify_video_error."""
+        cmd = self.base() + ["--dump-single-json", "--no-playlist", "--skip-download", url]
+        r, err, _ = self._run(cmd, timeout)
+        if r is None:
+            return None, err, "account"
+        info = None
+        if (r.stdout or "").strip():
+            try:
+                info = json.loads(r.stdout)
+            except ValueError:
+                info = None
+        if isinstance(info, dict) and info.get("id"):
+            return info, None, None
+        both = (r.stderr or "") + (r.stdout or "")
+        reason, level = classify_video_error(r.returncode, both, url)
+        return None, reason, level
+
     # --- downloads ---
     def download(self, url, out_template, timeout, fmt=None):
         """Download one video. Returns (ok, reason, level, stderr)."""

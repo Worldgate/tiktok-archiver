@@ -10,6 +10,9 @@ DEFAULTS = {
     "incoming_folder": "mogul_incoming/tiktok",
     "blocked_folder": "mogul_blocked/tiktok",
     "quarantine_folder": "mogul_quarantine/tiktok",
+    # Videos from your likes/favorites export, waiting for you to sort.
+    # Relative = inside the default base; absolute = anywhere.
+    "review_folder": "mogul_review/tiktok",
     # Empty = inside mogul_userdata/tiktok/, the private folder for
     # anything tied to this user (never goes to GitHub).
     "state": "",
@@ -26,6 +29,8 @@ DEFAULTS = {
     "rate_max": 6,
     "video_delay_min": 0.5,
     "video_delay_max": 1.5,
+    "likes_delay_min": 1,
+    "likes_delay_max": 3,
     "warn_over": 1000,
     "large_channel": 1000,
     "error_threshold": 3,
@@ -145,6 +150,24 @@ class Settings:
     @property
     def quarantine_roots(self):
         return self._roots(self.quarantine_for)
+
+    # --- review pile (likes / favorites) ---
+    @property
+    def review_dir(self):
+        """mogul_review/tiktok: one folder per account, not sorted yet.
+        No category yet, so it uses the default base (or an absolute path)."""
+        return self._under(None, "review_folder")
+
+    @property
+    def review_data_dir(self):
+        """mogul_userdata/tiktok/review: one small JSON per account in the pile."""
+        return os.path.join(self.userdata_dir, "review")
+
+    @property
+    def likes_done_path(self):
+        """Every video ID the likes action has dealt with. Not in state/
+        (that's safe to delete); deleting this re-downloads rejects."""
+        return os.path.join(self.userdata_dir, "likes-done.jsonl")
 
     @property
     def state_dir(self):

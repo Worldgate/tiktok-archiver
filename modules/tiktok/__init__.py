@@ -7,6 +7,8 @@ Usual flow:
   add (once per account) → update → download → validate
 Coming from the old scripts:
   import-old → scan → update → download → validate
+Your likes/favorites export (accounts you don't archive yet):
+  likes → review → keep → update → download
 Starting fresh with videos already on disk:
   add the accounts → scan → update → download → validate
 """
@@ -34,6 +36,10 @@ ACTIONS = {
     "silent": "Mark videos as really silent and bring them back from quarantine",
     "settings": "Show which settings files were read and where each category's files go",
     "move": "Move account folders to where the settings say (e.g. another drive)",
+    # your likes / favorites → review pile
+    "likes": "Download liked/favorited videos from new accounts into the review pile",
+    "review": "Show what's in the review pile (from likes)",
+    "keep": "Add an account from the review pile and move its files into the library",
     # bringing in the old scripts' data
     "import-old": "Import accounts, old listings and skips from the old tiktok_metadata folder",
 }
@@ -64,6 +70,9 @@ def run(action, args, config):
     if action == "silent":
         from . import validate
         return validate.silent(args, config)
+    if action in ("likes", "review", "keep"):
+        from . import likes
+        return likes.run(action, args, config)
     if action == "import-old":
         from . import legacy
         return legacy.run(args, config)
@@ -92,6 +101,9 @@ def add_arguments(action, parser):
     elif action in ("validate", "silent"):
         from . import validate
         validate.add_arguments(action, parser)
+    elif action in ("likes", "review", "keep"):
+        from . import likes
+        likes.add_arguments(action, parser)
     elif action == "import-old":
         from . import legacy
         legacy.add_arguments(parser)

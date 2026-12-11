@@ -2,6 +2,7 @@
 mogul_library/
 mogul_quarantine/
 mogul_incoming/
+mogul_review/
 
 # Safety net: block audio/video files anywhere in the repo
 *.mp4

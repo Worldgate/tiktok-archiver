@@ -54,6 +54,12 @@ incoming_folder = "mogul_incoming/tiktok"
 blocked_folder = "mogul_blocked/tiktok"
 quarantine_folder = "mogul_quarantine/tiktok"
 
+# Review pile for "likes": videos from your likes/favorites export, from
+# accounts you don't archive yet, one folder per account ID. They have no
+# category yet, so this sits in the default base (a plain path) or
+# wherever you point it (an absolute path, e.g. a spare drive).
+review_folder = "mogul_review/tiktok"
+
 # These three default to mogul_userdata/tiktok/ (leave them "" for that).
 # Only set them to put something elsewhere.
 #   state    latest raw yt-dlp listings + the update queue (for --resume)
@@ -106,6 +112,11 @@ rate_max = 6
 # Seconds to wait between videos while downloading.
 video_delay_min = 0.5
 video_delay_max = 1.5
+
+# Seconds to wait between videos in "likes" (each one is looked up, then
+# downloaded, so it's two requests).
+likes_delay_min = 1
+likes_delay_max = 3
 
 # --- Accounts ---
 # add asks before adding an account with more videos than this.
