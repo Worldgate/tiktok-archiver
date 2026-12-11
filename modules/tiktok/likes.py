@@ -364,7 +364,8 @@ def likes(args, config):
     todo, already, dramas = [], 0, []
     for vid, lists in videos.items():
         d = done.get(vid)
-        if d and not (args.retry_dead and d.get("result") == DEAD):
+        if d and not (args.retry_dead is not None and d.get("result") == DEAD
+                      and args.retry_dead.lower() in (d.get("reason") or "").lower()):
             already += 1
             continue
         if vid in drama_ids:
@@ -747,8 +748,9 @@ def add_arguments(action, p):
         p.add_argument("--limit", type=int, help="look up at most this many videos this run")
         p.add_argument("--oldest", action="store_true",
                        help="start with the videos you liked longest ago (default: newest first)")
-        p.add_argument("--retry-dead", action="store_true",
-                       help="try videos that were dead last time again")
+        p.add_argument("--retry-dead", nargs="?", const="", metavar="TEXT",
+                       help="try dead videos again; with TEXT only those whose reason "
+                            "contains it (e.g. --retry-dead unknown)")
         p.add_argument("--timeout", type=int, help="seconds per yt-dlp call")
         p.add_argument("--dry-run", action="store_true", help="just count")
         p.add_argument("--no-cookies", action="store_true", help="don't use cookies.txt")

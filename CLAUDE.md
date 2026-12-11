@@ -259,7 +259,12 @@ tools/
   `mogul_userdata/tiktok/likes-done.jsonl` (not state/: deleting it would
   re-download rejects): downloaded/archived/blocked/dead. Account/connection
   errors aren't written (retried next run); `error_threshold` in a row
-  stops the run. `--retry-dead` retries dead ones. `--oldest` = earliest like date first
+  stops the run. `--retry-dead [TEXT]` retries dead ones (only reasons containing TEXT).
+  Error sorting (ytdlp.classify_video_error) knows yt-dlp's TikTok messages
+  (private post, `Video not available, status code N`, status 10204);
+  anything else keeps yt-dlp's last ERROR line as `unknown error: ...`
+  (first real run, 2026-12-11, showed only `unknown error (exit 1)` and
+  private posts were mis-sorted as account-level auth errors). `--oldest` = earliest like date first
   (default is export order, newest first; his first export went back to 2021). The export file is never
   edited (decided 2026-12-11, replacing the earlier "mark lines # / !"
   plan, since exports come as a zip). Per account in the pile:

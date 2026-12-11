@@ -13,6 +13,7 @@ quirks:
 
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -234,6 +235,15 @@ def classify_video_error(returncode, text, url=""):
         return "video is private", "video"
     if "unsupported url" in t:
         return "unsupported content type", "video"
+    # yt-dlp's own messages for unavailable TikToks (checked against 2026.12.06)
+    if "do not have permission to view this post" in t:
+        return "video is private", "video"
+    m = re.search(r"video not available, status code (\d+)", t)
+    if m:
+        return f"video not available (TikTok status {m.group(1)})", "video"
+    if "ip address is blocked from accessing this post" in t:
+        # TikTok's status 10204; seen on deleted/hidden posts too
+        return "post blocked or removed (TikTok status 10204)", "video"
     if "comfortable for some audiences" in t:
         return "age restricted — needs cookies", "video"
     if "this video is unavailable" in t:
@@ -260,4 +270,14 @@ def classify_video_error(returncode, text, url=""):
         return "connection timeout", "account"
     if "unable to download" in t and "webpage" in t:
         return "page fetch failed", "account"
-    return f"unknown error (exit {returncode})", "video"
+    return f"unknown error: {last_error(text) or f'exit {returncode}'}", "video"
+
+
+def last_error(text):
+    """yt-dlp's last ERROR line, without the '[TikTok] <id>:' prefix."""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip().startswith("ERROR:")]
+    if not lines:
+        return ""
+    msg = re.sub(r"^ERROR:\s*(\[[^\]]+\]\s*)?(\d+:\s*)?", "", lines[-1])
+    msg = msg.split("; please report this issue")[0].split(" Use --cookies")[0]
+    return msg.strip()[:120]
