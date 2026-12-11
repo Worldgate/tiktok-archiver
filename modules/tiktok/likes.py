@@ -365,6 +365,9 @@ def likes(args, config):
             already += 1
             continue
         todo.append((vid, lists))
+    if args.oldest:
+        # Earliest like/favorite date first (no date = last).
+        todo.sort(key=lambda item: min([d for d in item[1].values() if d] or ["9999"]))
     if args.limit:
         todo = todo[:args.limit]
     print(f"Found {len(videos):,} video(s): {counts['liked']:,} liked, "
@@ -729,6 +732,8 @@ def add_arguments(action, p):
         p.add_argument("--source", choices=("liked", "favorited"),
                        help="only this list (or: what a file with an unclear name is)")
         p.add_argument("--limit", type=int, help="look up at most this many videos this run")
+        p.add_argument("--oldest", action="store_true",
+                       help="start with the videos you liked longest ago (default: newest first)")
         p.add_argument("--retry-dead", action="store_true",
                        help="try videos that were dead last time again")
         p.add_argument("--timeout", type=int, help="seconds per yt-dlp call")

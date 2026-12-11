@@ -196,7 +196,7 @@ fetches what's new, and folders you deleted don't come back.
 | `silent ID ...` | Mark videos as really silent (`--folder` takes IDs from filenames) |
 | `settings` | Show which settings files were read and where each category's files go (`--name`) |
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
-| `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--retry-dead`, `--dry-run`) |
+| `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--oldest`, `--retry-dead`, `--dry-run`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
 | `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |

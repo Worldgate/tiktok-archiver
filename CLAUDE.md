@@ -258,7 +258,8 @@ tools/
   `mogul_userdata/tiktok/likes-done.jsonl` (not state/: deleting it would
   re-download rejects): downloaded/archived/blocked/dead. Account/connection
   errors aren't written (retried next run); `error_threshold` in a row
-  stops the run. `--retry-dead` retries dead ones. The export file is never
+  stops the run. `--retry-dead` retries dead ones. `--oldest` = earliest like date first
+  (default is export order, newest first; his first export went back to 2021). The export file is never
   edited (decided 2026-12-11, replacing the earlier "mark lines # / !"
   plan, since exports come as a zip). Per account in the pile:
   `mogul_userdata/tiktok/review/<uid>.json` (handle, display name, each
