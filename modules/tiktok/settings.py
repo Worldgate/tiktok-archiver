@@ -26,6 +26,7 @@ DEFAULTS = {
     "extensions": ["mp4", "webm", "mkv", "mov", "m4a", "mp3", "aac"],
     "impersonate": "Chrome-131:Android-14",
     "timeout": 120,
+    "download_timeout": 300,
     "timeout_per_video": 0.15,
     "timeout_max": 1800,
     "rate_min": 2,

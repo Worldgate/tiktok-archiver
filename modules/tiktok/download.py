@@ -129,7 +129,7 @@ def run(args, config):
         print("No accounts to download.")
         return
     yt = Ytdlp(s, use_cookies=not args.no_cookies)
-    timeout = args.timeout or s.timeout
+    timeout = args.timeout or s.download_timeout or s.timeout
     report = {"downloaded": [], "skipped": [], "errors": [], "accounts_skipped": []}
     start = time.monotonic()
     print(f"\nDownloading for {len(accs)} account(s)...\n")
@@ -198,6 +198,7 @@ def run(args, config):
                 report["downloaded"].append({"uploader_id": acc.uid, "video_id": vid,
                                              "filename": info["filename"], "check": result})
                 ok += 1
+                acc.clear_errors()  # "errors in a row": a good download resets the count
             elif level == "video":
                 v.setdefault("status", {})["skip"] = {
                     "reason": reason, "permanent": reason in PERMANENT, "date": when}

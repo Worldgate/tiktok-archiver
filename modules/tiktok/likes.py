@@ -476,7 +476,8 @@ def likes(args, config):
                 print(f" — @{handle}: already in the pile ({entry['file']['filename']})")
             else:
                 template = os.path.join(ytdlp_escape(folder), f"{vid}.%(ext)s")
-                ok, reason, level, stderr = yt.download(url, template, timeout)
+                ok, reason, level, stderr = yt.download(url, template,
+                                                        args.timeout or s.download_timeout or timeout)
                 path = find_downloaded(folder, vid) if ok else None
                 if ok and not path:
                     ok, reason, level = False, "yt-dlp finished but no file appeared", "video"

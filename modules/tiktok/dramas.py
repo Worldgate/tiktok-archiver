@@ -196,7 +196,8 @@ def get(s, index, args):
             if info:
                 e["listing"] = metadata(info)
                 ok, reason, _, _ = yt.download(url, os.path.join(ytdlp_escape(folder),
-                                                                 f"{ep}.%(ext)s"), timeout)
+                                                                 f"{ep}.%(ext)s"),
+                                               args.timeout or s.download_timeout or timeout)
             path = find_downloaded(folder, ep) if ok else None
             if path:
                 final = path

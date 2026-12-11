@@ -210,7 +210,11 @@ tools/
   `permanent` for deleted/private/photo posts); account-level errors
   (rate limit, login, timeout) count toward flagging and stop the account
   once flagged. Audio-only downloads (photo slideshows) become `.m4a`.
-  Files with no audio are left unchecked for validate. Before fetching,
+  Files with no audio are left unchecked for validate. Per-video limit is
+  `download_timeout` (default 300s; `timeout` 120s stays for listings and
+  lookups), added 2026-12-11 after 12 MB videos timed out at 120s. A good
+  download clears the account's error count, so flagging really is
+  `error_threshold` errors in a row (it used to count all errors in the run). Before fetching,
   checks the account folder: a file already there for that video ID
   (moved in, not scanned yet) is cataloged instead ("ALREADY HERE"), and
   a fresh download never gets a "-2" name: if the proper name exists, the
