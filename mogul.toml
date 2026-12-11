@@ -64,10 +64,12 @@ review_folder = "mogul_review/tiktok"
 # Only set them to put something elsewhere.
 #   state    latest raw yt-dlp listings + the update queue (for --resume)
 #   reports  one report per run
+#   exports  your TikTok data zips: "likes" reads every one in here
 #   cookies  browser cookies (Netscape cookies.txt format) for age-restricted
 #            or login-only accounts; used automatically if the file exists
 state = ""
 reports = ""
+exports = ""
 cookies = ""
 
 # --- Naming ---

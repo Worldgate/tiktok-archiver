@@ -47,7 +47,7 @@ truth; the DB is a disposable failsafe/speed-up, same rule as MOGUL).
 - **`mogul_userdata/` holds anything private or user-specific** (decided
   2026-11-07; meant to become a MOGUL-wide convention): `[core] userdata`,
   one subfolder per module. TikTok: `mogul_userdata/tiktok/` holds
-  `cookies.txt`, `blocked.json`, `reports/`, `state/`. The `state`,
+  `cookies.txt`, `blocked.json`, `reports/`, `state/`, `exports/`, `review/`, `likes-done.jsonl`. The `state`, `exports`,
   `reports`, `cookies` settings default to "" = that folder.
   (`mogul.local.toml` has to stay next to `mogul.toml`: the core looks for
   it there.)
@@ -237,7 +237,11 @@ tools/
   counts, track/artist(s)/album, tags/categories, url, plus hashtags
   parsed from title+description. Thumbnails/CDN links skipped (expire).
 - **likes / review / keep** (built 2026-12-11, Mavrick's likes workflow:
-  he hearts AI videos at night as bookmarks). `likes --file` (repeatable)
+  he hearts AI videos at night as bookmarks). `likes` with no `--file`
+  reads every zip/txt/json in `mogul_userdata/tiktok/exports/` (setting
+  `exports`), oldest first, all of them every run (he clears his likes after
+  each weekly export, so old zips hold videos new ones don't; the done list
+  makes rereads free). `likes --file` (repeatable)
   reads the TXT export (`Date: ... UTC` / `Link: .../share/video/<id>/`
   blocks), the JSON export (lists of {Date, Link} under a "Like List" /
   "Favorite Videos" heading; sounds/hashtags ignored), or the whole zip

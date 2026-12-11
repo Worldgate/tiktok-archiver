@@ -18,6 +18,7 @@ DEFAULTS = {
     "state": "",
     "reports": "",
     "cookies": "",
+    "exports": "",
     "folder_template": "{uid19}",
     "filename_template": "{yyyy}.{mm}.{dd}-{id}",
     "extensions": ["mp4", "webm", "mkv", "mov", "m4a", "mp3", "aac"],
@@ -172,6 +173,12 @@ class Settings:
     @property
     def state_dir(self):
         return self._private("state", "state")
+
+    @property
+    def exports_dir(self):
+        """mogul_userdata/tiktok/exports: drop your TikTok data zips here;
+        likes reads them all when no --file is given."""
+        return self._private("exports", "exports")
 
     @property
     def cookies_path(self):

@@ -3,7 +3,8 @@
 The idea (Mavrick's night-scrolling workflow): heart AI videos as
 bookmarks, request your TikTok data, then
 
-  likes --file <export>     download every liked/favorited video from an
+  likes                     (exports dropped in mogul_userdata/tiktok/exports/,
+                            or --file <export>) download every liked/favorited video from an
                             account you DON'T already archive or block,
                             into the review pile:
                               <base>/mogul_review/tiktok/<account id>/
@@ -183,6 +184,19 @@ def read_export(path, source=None):
     return items
 
 
+def export_files(s):
+    """Every export in the exports folder (zip, txt, json), oldest first.
+    All of them are read each time: you clear your likes between exports,
+    so older ones hold videos newer ones don't. The done list skips
+    anything already handled, so rereading costs nothing."""
+    folder = s.exports_dir
+    if not os.path.isdir(folder):
+        return []
+    out = [os.path.join(folder, n) for n in os.listdir(folder)
+           if n.lower().endswith((".zip", ".txt", ".json")) and not n.startswith(".")]
+    return sorted(out, key=os.path.getmtime)
+
+
 # ─── the done list ──────────────────────────────────────────────────────
 
 def load_done(path):
@@ -321,9 +335,15 @@ def save_review(s, data):
 
 def likes(args, config):
     s, cat = setup(config)
-    print("Reading the export...")
+    paths = args.file or export_files(s)
+    if not paths:
+        sys.exit(f"No exports found. Put your TikTok data zip in {s.exports_dir}\n"
+                 "(or point at one with --file).")
+    print("Reading the export(s)...")
     items = []
-    for path in args.file:
+    for path in paths:
+        if not args.file:
+            print(f"  {os.path.basename(path)}")
         items += read_export(path, args.source)
     if not items:
         sys.exit("No liked or favorited videos found in that file. If it's a different "
@@ -702,9 +722,10 @@ def keep_one(s, cat, name, tags, args):
 
 def add_arguments(action, p):
     if action == "likes":
-        p.add_argument("--file", action="append", required=True, metavar="PATH",
+        p.add_argument("--file", action="append", metavar="PATH",
                        help="your TikTok export: the .zip, 'Like List.txt', "
-                            "'Favorite Videos.txt', or the .json (can be given more than once)")
+                            "'Favorite Videos.txt', or the .json (can be given more than once). "
+                            "Left out: every export in mogul_userdata/tiktok/exports/")
         p.add_argument("--source", choices=("liked", "favorited"),
                        help="only this list (or: what a file with an unclear name is)")
         p.add_argument("--limit", type=int, help="look up at most this many videos this run")

@@ -155,7 +155,8 @@ Heart videos as bookmarks, request your TikTok data (TXT or JSON, either
 works), then:
 
 ```
-mogul.py tiktok likes --file ~/Downloads/TikTok_Data.zip
+# drop the zip in mogul_userdata/tiktok/exports/ (keep old ones there too)
+mogul.py tiktok likes
 mogul.py tiktok review
 # watch them; delete the folders you don't want
 mogul.py tiktok keep 7000000000000000003 --category aigen
@@ -195,7 +196,7 @@ fetches what's new, and folders you deleted don't come back.
 | `silent ID ...` | Mark videos as really silent (`--folder` takes IDs from filenames) |
 | `settings` | Show which settings files were read and where each category's files go (`--name`) |
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
-| `likes --file EXPORT` | Your likes/favorites export (the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--retry-dead`, `--dry-run`) |
+| `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--retry-dead`, `--dry-run`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
 | `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |
@@ -206,6 +207,7 @@ fetches what's new, and folders you deleted don't come back.
 mogul_json/tiktok/<id>.json      the catalog: one file per account (back this up)
 mogul_userdata/tiktok/           private, tied to you
   cookies.txt                    your browser cookies
+  exports/                       your TikTok data zips (likes reads them all)
   likes-done.jsonl               every liked/favorited video already dealt with
   review/<id>.json               what each review-pile account came with
   blocked.json                   block list
