@@ -40,6 +40,7 @@ ACTIONS = {
     "likes": "Download liked/favorited videos from new accounts into the review pile",
     "review": "Show what's in the review pile (from likes)",
     "keep": "Add an account from the review pile and move its files into the library",
+    "dramas": "Index the mini dramas you've watched (from your exports); --get grabs free episodes",
     # bringing in the old scripts' data
     "import-old": "Import accounts, old listings and skips from the old tiktok_metadata folder",
 }
@@ -73,6 +74,9 @@ def run(action, args, config):
     if action in ("likes", "review", "keep"):
         from . import likes
         return likes.run(action, args, config)
+    if action == "dramas":
+        from . import dramas
+        return dramas.run(args, config)
     if action == "import-old":
         from . import legacy
         return legacy.run(args, config)
@@ -104,6 +108,9 @@ def add_arguments(action, parser):
     elif action in ("likes", "review", "keep"):
         from . import likes
         likes.add_arguments(action, parser)
+    elif action == "dramas":
+        from . import dramas
+        dramas.add_arguments(parser)
     elif action == "import-old":
         from . import legacy
         legacy.add_arguments(parser)

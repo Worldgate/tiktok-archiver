@@ -60,6 +60,9 @@ quarantine_folder = "mogul_quarantine/tiktok"
 # wherever you point it (an absolute path, e.g. a spare drive).
 review_folder = "mogul_review/tiktok"
 
+# Free mini drama episodes from "dramas --get", one folder per series ID.
+dramas_folder = "mogul_dramas/tiktok"
+
 # These three default to mogul_userdata/tiktok/ (leave them "" for that).
 # Only set them to put something elsewhere.
 #   state    latest raw yt-dlp listings + the update queue (for --resume)

@@ -197,6 +197,7 @@ fetches what's new, and folders you deleted don't come back.
 | `settings` | Show which settings files were read and where each category's files go (`--name`) |
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
 | `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--oldest`, `--retry-dead`, `--dry-run`) |
+| `dramas` | Index of the mini dramas you've watched, from your exports (`--name` one series, `--get SERIES` downloads the episodes that play for free, `--retry`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
 | `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |
@@ -208,6 +209,7 @@ mogul_json/tiktok/<id>.json      the catalog: one file per account (back this up
 mogul_userdata/tiktok/           private, tied to you
   cookies.txt                    your browser cookies
   exports/                       your TikTok data zips (likes reads them all)
+  dramas.json                    mini dramas you've watched: series, episodes, what you have
   likes-done.jsonl               every liked/favorited video already dealt with
   review/<id>.json               what each review-pile account came with
   blocked.json                   block list
@@ -218,6 +220,7 @@ mogul_userdata/tiktok/           private, tied to you
 <base>/mogul_blocked/tiktok/<id>/       blocked accounts
 <base>/mogul_quarantine/tiktok/<id>/    files validate couldn't fix
 <base>/mogul_review/tiktok/<id>/        likes from accounts you don't archive (yet)
+<base>/mogul_dramas/tiktok/<series id>/ free mini drama episodes (dramas --get)
 ```
 
 None of these go to GitHub. `mogul_userdata/` is for anything specific to

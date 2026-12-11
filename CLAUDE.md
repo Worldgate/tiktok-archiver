@@ -98,6 +98,7 @@ modules/tiktok/
   scan.py              catalog files already on disk
   validate.py          validate + silent
   likes.py             likes (export → review pile), review, keep
+  dramas.py            dramas: watched mini dramas index, --get free episodes
 tools/
   list_to_ids.py       standalone helper (not a mogul.py action): old
                        "accounts.py list" output → <category>.txt ID files
@@ -285,6 +286,21 @@ tools/
   `pile_folder()` finds an account at top level or one category down, so
   review shows `→ aigen` and new likes for a sorted account go into its
   sorted folder.
+- **dramas** (built 2026-12-11; Mavrick wants the free AI mini dramas as
+  reference, not paid ones). Index from `Your Activity/Drama Watch
+  History.txt` in every export (`>>> Watch History for <title>:` then
+  `[date UTC] aweme://paidcontent/innerfeed?...collection_id=<series>&...&id=<episode video id>`),
+  merged into `mogul_userdata/tiktok/dramas.json` each run. `--name` lists
+  one series' episodes; `--get SERIES` (ID or title text) runs normal
+  yt-dlp info + download per episode into `<default base>/mogul_dramas/tiktok/<series id>/<episode id>.<ext>`
+  (setting `dramas_folder`); whatever fails (coin-locked, unsupported) is
+  marked `failed` with the reason, not retried without `--retry`. No
+  paywall workarounds, only what plays for free. Untested against real
+  TikTok: yt-dlp (2026.12.06) has no drama-specific support, so whether
+  free episodes come down at all is unknown until his first run. likes
+  sets drama episode IDs aside (result `drama` in likes-done.jsonl) when
+  reading from the exports folder (his real export had a drama episode
+  in the Like List). Episode numbers aren't in the export; sorted by ID.
 - **import-old** `--from <old tiktok_metadata>` `[--dumps PATH ...]`:
   read-only on the old data. accounts.db → accounts (create, or fill in
   missing fields; current handle never replaced, old one added to

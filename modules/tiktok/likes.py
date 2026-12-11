@@ -61,6 +61,7 @@ DOWNLOADED = "downloaded"      # in the review pile
 ARCHIVED = "archived"          # account already in the catalog: update gets it
 BLOCKED = "blocked"            # account blocked
 DEAD = "dead"                  # deleted, private, photo post, ...
+DRAMA = "drama"                # a mini drama episode: see the dramas action
 
 LINK_RE = re.compile(r"/video/(\d{6,20})")
 
@@ -358,13 +359,25 @@ def likes(args, config):
     counts = {src: sum(1 for v in videos.values() if src in v) for src in ("liked", "favorited")}
 
     done = load_done(s.likes_done_path)
-    todo, already = [], 0
+    from .dramas import drama_episode_ids
+    drama_ids = drama_episode_ids(s) if not args.file else set()
+    todo, already, dramas = [], 0, []
     for vid, lists in videos.items():
         d = done.get(vid)
         if d and not (args.retry_dead and d.get("result") == DEAD):
             already += 1
             continue
+        if vid in drama_ids:
+            dramas.append((vid, lists))
+            continue
         todo.append((vid, lists))
+    if dramas and not args.dry_run:
+        log = DoneLog(s.likes_done_path)
+        for vid, lists in dramas:
+            log.add({"video_id": vid, "result": DRAMA, "date": store.now(), **lists})
+        log.close()
+    if dramas:
+        print(f"Mini drama episodes set aside: {len(dramas):,}  (see: mogul.py tiktok dramas)")
     if args.oldest:
         # Earliest like/favorite date first (no date = last).
         todo.sort(key=lambda item: min([d for d in item[1].values() if d] or ["9999"]))
