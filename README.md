@@ -159,6 +159,9 @@ mogul.py tiktok likes --file ~/Downloads/TikTok_Data.zip
 mogul.py tiktok review
 # watch them; delete the folders you don't want
 mogul.py tiktok keep 7000000000000000003 --category aigen
+# or sort many at once: make folders named after categories inside the
+# pile (aigen/, horror/...), drag account folders into them, then
+mogul.py tiktok keep --sorted
 mogul.py tiktok update --name 7000000000000000003
 mogul.py tiktok download --name 7000000000000000003
 ```
@@ -194,7 +197,7 @@ fetches what's new, and folders you deleted don't come back.
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
 | `likes --file EXPORT` | Your likes/favorites export (the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--retry-dead`, `--dry-run`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
-| `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest |
+| `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |
 
 ## Where things go

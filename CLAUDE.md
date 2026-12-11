@@ -272,6 +272,14 @@ tools/
   deletes the review file. Then update + download for the full scrape.
   `move` also looks in the review pile, so plain `add` + `move` works too
   (without the like dates).
+  **keep --sorted** (2026-12-11, Mavrick's batch idea): any non-numeric
+  folder in the pile is a category folder (`mogul_review/tiktok/aigen/`);
+  he drags account folders into them, `keep --sorted` keeps each with
+  that category (`--category x` = only that folder), removes emptied
+  category folders. Account folders without a review file are left alone.
+  `pile_folder()` finds an account at top level or one category down, so
+  review shows `→ aigen` and new likes for a sorted account go into its
+  sorted folder.
 - **import-old** `--from <old tiktok_metadata>` `[--dumps PATH ...]`:
   read-only on the old data. accounts.db → accounts (create, or fill in
   missing fields; current handle never replaced, old one added to

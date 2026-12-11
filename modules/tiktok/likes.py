@@ -9,6 +9,9 @@ bookmarks, request your TikTok data, then
                               <base>/mogul_review/tiktok/<account id>/
   review                    see what's in the pile
   (watch the videos; delete folders you don't want)
+  keep --sorted             or: drag account folders into category
+                            folders in the pile (aigen/, horror/...)
+                            and keep them all at once
   keep <id> --category X    add the account, move its review files into
                             the library (right drive for X), keep the
                             "liked on" dates; then update + download for
@@ -223,6 +226,39 @@ def review_folder(s, uid, handle=None):
     return naming.account_folder(s, stub, base=s.review_dir)
 
 
+def category_folders(s):
+    """Folders in the pile you made to sort into: any name that isn't an
+    account ID (e.g. mogul_review/tiktok/aigen/). {category: path}"""
+    out = {}
+    try:
+        names = os.listdir(s.review_dir)
+    except OSError:
+        return out
+    for name in sorted(names):
+        path = os.path.join(s.review_dir, name)
+        if os.path.isdir(path) and not name.isdigit() and not name.startswith("."):
+            out[name.lower()] = path
+    return out
+
+
+def pile_folder(s, uid, handle=None):
+    """(folder, category) for an account in the pile: top level (category
+    None) or dragged into a category folder. Not found anywhere = the top
+    level one, which is where new downloads go."""
+    top = review_folder(s, uid, handle)
+    if os.path.isdir(top):
+        return top, None
+    rel = os.path.relpath(top, s.review_dir)
+    for cat, path in category_folders(s).items():
+        candidate = os.path.join(path, rel)
+        if os.path.isdir(candidate):
+            return candidate, cat
+        alt = os.path.join(path, str(uid))  # plain ID, if renamed by hand
+        if alt != candidate and os.path.isdir(alt):
+            return alt, cat
+    return top, None
+
+
 def review_data_path(s, uid):
     return os.path.join(s.review_data_dir, f"{uid}.json")
 
@@ -387,7 +423,7 @@ def likes(args, config):
                 a["handle"] = handle
                 if handle not in a.setdefault("handles", []):
                     a["handles"].append(handle)
-            folder = review_folder(s, uid, handle)
+            folder, _ = pile_folder(s, uid, handle)  # sorted already? add to it there
             os.makedirs(folder, exist_ok=True)
             entry = data["videos"].setdefault(vid, {})
             entry["listing"] = metadata(info)
@@ -408,7 +444,8 @@ def likes(args, config):
                 if ok and not path:
                     ok, reason, level = False, "yt-dlp finished but no file appeared", "video"
                 if not ok:
-                    remove_empty(folder, s.review_dir)
+                    if not data["videos"] or not files_on_disk(folder, s.ext_set):
+                        remove_empty(folder, s.review_dir)
                     if level == "video":
                         print(f" — @{handle}: DEAD: {reason}")
                         data["videos"].pop(vid, None)
@@ -494,13 +531,15 @@ def review(args, config):
     rows, gone = [], []
     for data in data_list:
         a = data["account"]
-        folder = review_folder(s, a["uploader_id"], a.get("handle"))
+        folder, sorted_into = pile_folder(s, a["uploader_id"], a.get("handle"))
         on_disk = files_on_disk(folder, s.ext_set)
         if not on_disk:
             gone.append(data)
             continue
         dates = [d for v in data["videos"].values() for d in (v.get("likes") or {}).values() if d]
         flags = []
+        if sorted_into:
+            flags.append(f"→ {sorted_into}")
         if cat.by_uid(a["uploader_id"]):
             flags.append("IN CATALOG")
         if cat.is_blocked(a["uploader_id"]) or cat.is_blocked(a.get("handle") or ""):
@@ -522,6 +561,8 @@ def review(args, config):
                     print(f"      {vid}  [{lists}]  {title}")
         print(f"\n{len(rows):,} account(s), {sum(r[3] for r in rows):,} video(s) to look at.")
         print("Keep one:  mogul.py tiktok keep <account id> --category <category>")
+        print("Keep many: drag account folders into category folders here "
+              "(e.g. aigen/), then: mogul.py tiktok keep --sorted")
         print("Don't want it: delete its folder (it won't be downloaded again).")
     if gone:
         print(f"\n{len(gone):,} account(s) with no files left in the pile (you deleted the folder)"
@@ -530,7 +571,7 @@ def review(args, config):
         if args.clean:
             for data in gone:
                 os.remove(review_data_path(s, data["account"]["uploader_id"]))
-                folder = review_folder(s, data["account"]["uploader_id"])
+                folder, _ = pile_folder(s, data["account"]["uploader_id"])
                 if os.path.isdir(folder):
                     remove_empty(folder, s.review_dir)
 
@@ -539,12 +580,53 @@ def review(args, config):
 
 def keep(args, config):
     s, cat = setup(config)
+    if args.sorted:
+        return keep_sorted(s, cat, args)
+    if not args.names:
+        sys.exit("Give account ID(s) from the review pile, or use --sorted.")
     tags = split_tags(args.category)
     if not tags:
         sys.exit("--category is required (e.g. --category aigen). "
                  "Extra comma-separated tags are added too.")
     for name in args.names:
         keep_one(s, cat, name, tags, args)
+
+
+def keep_sorted(s, cat, args):
+    """Every account folder you dragged into a category folder in the pile
+    gets kept with that category (folder name = category). With --category,
+    only that one category folder."""
+    folders = category_folders(s)
+    want = split_tags(args.category)
+    if want:
+        folders = {c: p for c, p in folders.items() if c in want}
+    if not folders:
+        print(f"No category folders in {s.review_dir}.\n"
+              "Make one named after the category (e.g. aigen), drag account folders "
+              "into it, then run this again.")
+        return
+    total = 0
+    for category, path in folders.items():
+        ids = sorted(n for n in os.listdir(path)
+                     if n.isdigit() and os.path.isdir(os.path.join(path, n)))
+        if not ids:
+            continue
+        print(f"\n── {category}: {len(ids)} account(s) ──")
+        for folder_name in ids:
+            uid = folder_name.lstrip("0") or "0"
+            if not load_review(s, uid):
+                print(f"{folder_name}: no notes for it in the pile (not from likes?), "
+                      "left alone. Add it with add + move instead.")
+                continue
+            keep_one(s, cat, uid, [category], args)
+            total += 1
+        if not args.dry_run:
+            try:
+                if not os.listdir(path):
+                    os.rmdir(path)  # emptied category folder
+            except OSError:
+                pass
+    print(f"\nKept {total} account(s)." if not args.dry_run else "\nDRY RUN — nothing changed")
 
 
 def keep_one(s, cat, name, tags, args):
@@ -578,7 +660,7 @@ def keep_one(s, cat, name, tags, args):
             print(f"ADDED: {acc.label()}  category: {tags[0]}"
                   + (f"  tags: {', '.join(tags)}" if len(tags) > 1 else ""))
 
-    src_folder = review_folder(s, uid, a.get("handle"))
+    src_folder, _ = pile_folder(s, uid, a.get("handle"))
     on_disk = files_on_disk(src_folder, s.ext_set)
     if args.dry_run:
         target = naming.account_folder(s, acc) if acc else s.library_for(tags[0])
@@ -637,9 +719,13 @@ def add_arguments(action, p):
         p.add_argument("--clean", action="store_true",
                        help="forget accounts whose folder you deleted")
     elif action == "keep":
-        p.add_argument("names", nargs="+", help="account ID(s) or @handle(s) from the review pile")
+        p.add_argument("names", nargs="*", help="account ID(s) or @handle(s) from the review pile")
         p.add_argument("--category", help="primary category; extra comma-separated tags "
-                                          "are added too (e.g. aigen,yeti)")
+                                          "are added too (e.g. aigen,yeti). With --sorted: "
+                                          "only that category folder")
+        p.add_argument("--sorted", action="store_true",
+                       help="keep every account you dragged into a category folder "
+                            "in the pile (folder name = category)")
         p.add_argument("--notes", help="a note to keep with the account")
         p.add_argument("--force", action="store_true", help="keep even if it's blocked")
         p.add_argument("--dry-run", action="store_true", help="show what would happen")
