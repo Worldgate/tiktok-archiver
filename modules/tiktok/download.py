@@ -18,6 +18,7 @@ import os
 import time
 
 from mogul_core import store
+from mogul_core.progress import fmt_duration
 
 from . import naming
 from .common import add_filters, elapsed, pause, setup, write_report, ytdlp_escape
@@ -122,6 +123,50 @@ def store_file(s, acc, vid, path, when):
     return v["file"], status.get("check", {}).get("result", "needs repair")
 
 
+def fetch_one(s, yt, acc, vid, folder, on_disk, timeout, report):
+    """Download (or adopt) one video. Returns (kind, text):
+    kind = ok / had / skip / error / flagged (error that just flagged the
+    account); text = what to print after the video's name."""
+    v = acc.videos[vid]
+    listing = v.get("listing") or {}
+    when = store.now()
+    if vid in on_disk:
+        # Already in the folder (moved in, not scanned yet): catalog it.
+        info = adopt_file(s, acc, vid, on_disk[vid], when)
+        report.setdefault("already_here", []).append(
+            {"uploader_id": acc.uid, "video_id": vid, "filename": info["filename"]})
+        acc.save()
+        return "had", f" — ALREADY HERE ({info['filename']}), cataloged"
+    url = listing.get("url") or video_url(vid, acc.handle)
+    template = os.path.join(ytdlp_escape(folder), f"{vid}.%(ext)s")
+    success, reason, level, stderr = yt.download(url, template, timeout)
+    if success:
+        path = find_downloaded(folder, vid)
+        if not path:
+            success, reason, level = False, "yt-dlp finished but no file appeared", "video"
+    if success:
+        info, result = store_file(s, acc, vid, path, when)
+        report["downloaded"].append({"uploader_id": acc.uid, "video_id": vid,
+                                     "filename": info["filename"], "check": result})
+        acc.clear_errors()  # "errors in a row": a good download resets the count
+        acc.save()
+        return "ok", (f" — OK ({info['size'] / 1048576:.1f} MB"
+                      + ("" if result == "ok" else f", {result.replace('_', ' ')}") + ")")
+    tail = stderr.splitlines()[-3:] if stderr else []
+    if level == "video":
+        v.setdefault("status", {})["skip"] = {
+            "reason": reason, "permanent": reason in PERMANENT, "date": when}
+        report["skipped"].append({"uploader_id": acc.uid, "video_id": vid,
+                                  "reason": reason, "yt_dlp": tail})
+        acc.save()
+        return "skip", f" — SKIP: {reason}"
+    report["errors"].append({"uploader_id": acc.uid, "video_id": vid,
+                             "reason": reason, "yt_dlp": tail})
+    flagged = acc.record_error(reason, s.error_threshold, when)
+    acc.save()
+    return ("flagged" if flagged else "error"), f" — ERROR: {reason}"
+
+
 def run(args, config):
     s, cat = setup(config)
     accs = cat.select(name=args.name, category=args.category)
@@ -131,6 +176,8 @@ def run(args, config):
     yt = Ytdlp(s, use_cookies=not args.no_cookies)
     timeout = args.timeout or s.download_timeout or s.timeout
     report = {"downloaded": [], "skipped": [], "errors": [], "accounts_skipped": []}
+    if args.flat:
+        return run_flat(s, accs, yt, timeout, report, args)
     start = time.monotonic()
     print(f"\nDownloading for {len(accs)} account(s)...\n")
 
@@ -169,51 +216,19 @@ def run(args, config):
 
         ok = skipped = errors = had = 0
         for j, vid in enumerate(todo, 1):
-            v = acc.videos[vid]
-            listing = v.get("listing") or {}
-            title = (listing.get("title") or "")[:50]
+            title = ((acc.videos[vid].get("listing") or {}).get("title") or "")[:50]
             print(f"    [{j}/{len(todo)}] {vid}  {title}", end="", flush=True)
-            when = store.now()
-            if vid in on_disk:
-                # Already in the folder (moved in, not scanned yet): catalog it.
-                info = adopt_file(s, acc, vid, on_disk[vid], when)
-                print(f" — ALREADY HERE ({info['filename']}), cataloged")
-                report.setdefault("already_here", []).append(
-                    {"uploader_id": acc.uid, "video_id": vid, "filename": info["filename"]})
-                had += 1
-                acc.save()
-                continue
-            url = listing.get("url") or video_url(vid, acc.handle)
-            template = os.path.join(ytdlp_escape(folder), f"{vid}.%(ext)s")
-            success, reason, level, stderr = yt.download(url, template, timeout)
-
-            if success:
-                path = find_downloaded(folder, vid)
-                if not path:
-                    success, reason, level = False, "yt-dlp finished but no file appeared", "video"
-            if success:
-                info, result = store_file(s, acc, vid, path, when)
-                print(f" — OK ({info['size'] / 1048576:.1f} MB"
-                      + ("" if result == "ok" else f", {result.replace('_', ' ')}") + ")")
-                report["downloaded"].append({"uploader_id": acc.uid, "video_id": vid,
-                                             "filename": info["filename"], "check": result})
+            kind, text = fetch_one(s, yt, acc, vid, folder, on_disk, timeout, report)
+            print(text)
+            if kind == "ok":
                 ok += 1
-                acc.clear_errors()  # "errors in a row": a good download resets the count
-            elif level == "video":
-                v.setdefault("status", {})["skip"] = {
-                    "reason": reason, "permanent": reason in PERMANENT, "date": when}
-                print(f" — SKIP: {reason}")
-                report["skipped"].append({"uploader_id": acc.uid, "video_id": vid,
-                                          "reason": reason,
-                                          "yt_dlp": stderr.splitlines()[-3:] if stderr else []})
+            elif kind == "had":
+                had += 1
+            elif kind == "skip":
                 skipped += 1
             else:
-                print(f" — ERROR: {reason}")
-                report["errors"].append({"uploader_id": acc.uid, "video_id": vid,
-                                         "reason": reason,
-                                         "yt_dlp": stderr.splitlines()[-3:] if stderr else []})
                 errors += 1
-                if acc.record_error(reason, s.error_threshold, when):
+                if kind == "flagged":
                     print(f"  ⚑ FLAGGED after {s.error_threshold} errors in a row — "
                           "stopping this account")
                     acc.save()
@@ -244,6 +259,111 @@ def run(args, config):
         print("\nDRY RUN — nothing was downloaded")
     else:
         write_report(s, "download", report)
+
+
+def run_flat(s, accs, yt, timeout, report, args):
+    """download --flat: one queue for every account, one counter for the
+    whole run with time left, and a per-account summary at the end."""
+    queue, skipped_accs = [], []
+    for acc in accs:
+        if acc.flagged and not args.force:
+            skipped_accs.append((acc, "flagged"))
+            continue
+        if not any(v.get("listing") for v in acc.videos.values()):
+            skipped_accs.append((acc, "not updated"))
+            continue
+        todo = pending(acc)
+        if args.limit:
+            todo = todo[:args.limit]
+        queue += [(acc, vid) for vid in todo]
+    for acc, why in skipped_accs:
+        report["accounts_skipped"].append({"uploader_id": acc.uid, "why": why})
+    n_accs = len({a.uid for a, _ in queue})
+    print(f"\n{len(queue):,} video(s) to download from {n_accs:,} account(s)"
+          + (f"  ({len(skipped_accs)} account(s) skipped: flagged or never updated)"
+             if skipped_accs else "") + "\n")
+    if not queue:
+        return
+    if args.dry_run:
+        for acc, vid in queue:
+            v = acc.videos[vid]
+            print(f"  @{acc.handle}  {naming.video_filename(s, vid, v, 'mp4')}")
+        print("\nDRY RUN — nothing was downloaded")
+        return
+
+    total = len(queue)
+    width = len(str(total))
+    per_acc = {}  # uid -> {"acc", "ok", "had", "skip", "error", "flagged", "left"}
+    folders, on_disk_cache = {}, {}
+    start = time.monotonic()
+    stopped = set()
+    last_uid = None
+    for n, (acc, vid) in enumerate(queue, 1):
+        row = per_acc.setdefault(acc.uid, {"acc": acc, "ok": 0, "had": 0, "skip": 0,
+                                           "error": 0, "flagged": False, "left": 0})
+        if acc.uid in stopped:
+            row["left"] += 1
+            continue
+        if acc.uid not in folders:
+            folders[acc.uid] = naming.account_folder(s, acc)
+            os.makedirs(folders[acc.uid], exist_ok=True)
+            on_disk_cache[acc.uid] = files_on_disk(folders[acc.uid], s.ext_set)
+        if last_uid and acc.uid != last_uid:
+            pause(s.rate_min, s.rate_max)
+        elif last_uid:
+            pause(s.video_delay_min, s.video_delay_max)
+        last_uid = acc.uid
+
+        done = n - 1
+        spent = time.monotonic() - start
+        eta = f"~{fmt_duration(spent / done * (total - done))} left" if done >= 3 else "estimating..."
+        title = ((acc.videos[vid].get("listing") or {}).get("title") or "")[:40]
+        print(f"[{n:>{width}}/{total} {eta:>14}] @{acc.handle[:20]}  {title}", end="", flush=True)
+        kind, text = fetch_one(s, yt, acc, vid, folders[acc.uid], on_disk_cache[acc.uid],
+                               timeout, report)
+        print(text)
+        if kind == "flagged":
+            row["error"] += 1
+            row["flagged"] = True
+            stopped.add(acc.uid)
+            print(f"  ⚑ @{acc.handle} FLAGGED after {s.error_threshold} errors in a row — "
+                  "skipping the rest of its videos")
+        else:
+            row[kind] += 1
+        if kind == "ok":
+            acc.state["last_downloaded"] = store.now()
+            acc.save()
+
+    rows = list(per_acc.values())
+    clean = [r for r in rows if not r["error"] and not r["flagged"]]
+    with_errors = [r for r in rows if r["error"] and not r["flagged"]]
+    flagged = [r for r in rows if r["flagged"]]
+    print(f"\n{'═' * 50}")
+    print(f"Time         : {fmt_duration(time.monotonic() - start)}")
+    print(f"Downloaded   : {len(report['downloaded']):,}")
+    if report.get("already_here"):
+        print(f"Already here : {len(report['already_here']):,}  (were on disk, now cataloged)")
+    print(f"Skipped      : {len(report['skipped']):,}  (dead, private, photo posts... "
+          "see mogul.py tiktok skipped)")
+    print(f"Errors       : {len(report['errors']):,}  (timeouts, rate limits; tried again next run)")
+    print(f"\nAccounts     : {len(rows):,} worked on")
+    print(f"  no errors  : {len(clean):,}")
+    if with_errors:
+        print(f"  some errors: {len(with_errors):,}")
+        for r in sorted(with_errors, key=lambda r: -r["error"])[:15]:
+            print(f"      @{r['acc'].handle}  {r['error']} error(s)")
+    if flagged:
+        print(f"  flagged    : {len(flagged):,}  (see mogul.py tiktok flagged)")
+        for r in flagged[:15]:
+            print(f"      @{r['acc'].handle}  {r['left']} video(s) left for later")
+    needs = sum(1 for d in report["downloaded"] if d["check"] == "needs repair")
+    if needs:
+        print(f"\nNo audio     : {needs}  (run mogul.py tiktok validate to repair)")
+    report["accounts"] = [{"uploader_id": r["acc"].uid, "handle": r["acc"].handle,
+                           "downloaded": r["ok"], "already_here": r["had"],
+                           "skipped": r["skip"], "errors": r["error"],
+                           "flagged": r["flagged"], "left": r["left"]} for r in rows]
+    write_report(s, "download", report)
 
 
 def skipped(args, config):
@@ -301,6 +421,9 @@ def add_arguments(action, p):
     add_filters(p)
     if action == "download":
         p.add_argument("--limit", type=int, help="at most this many new videos per account")
+        p.add_argument("--flat", action="store_true",
+                       help="one list for all accounts: a single counter with time left, "
+                            "and a per-account summary at the end")
         p.add_argument("--force", action="store_true", help="download for flagged accounts too")
         p.add_argument("--timeout", type=int, help="seconds per video (default from mogul.toml)")
         p.add_argument("--dry-run", action="store_true", help="list what would be downloaded")

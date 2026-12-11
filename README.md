@@ -189,7 +189,7 @@ fetches what's new, and folders you deleted don't come back.
 | `flagged` / `unflag` | Accounts paused after repeated errors |
 | `timeout --name @a --add 60` | Longer timeout for slow accounts (`--set`, `--clear`, `--list`) |
 | `update` | Fetch video lists (`--new`, `--last 1`, `--errors`, `--resume`, `--full`) |
-| `download` | Download new videos (`--limit 50`) |
+| `download` | Download new videos (`--limit 50`; `--flat` = one counter for the whole run with time left, and a per-account summary at the end) |
 | `skipped` | Videos download skipped, by reason (`--retry`, `--reason`, `--all-reasons`) |
 | `scan` | Catalog files already in the library (`--forget-missing`) |
 | `validate` | Check files, repair audio, quarantine broken ones (`--list`, `--recheck`, `--no-repair`) |

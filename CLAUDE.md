@@ -220,6 +220,14 @@ tools/
   a fresh download never gets a "-2" name: if the proper name exists, the
   existing file is kept and the new copy dropped. (Fixed 2026-11-07 after
   Mavrick's first real download made "-2" duplicates of moved-in files.)
+- **download --flat** (asked 2026-12-11, during a 1,006-account run): one
+  queue of every pending video across the accounts (same order), one
+  `[n/total ~time left]` counter (ETA = average seconds per video so far,
+  pauses included), no per-account headers; an account that gets flagged
+  mid-run has the rest of its videos skipped. Ends with a per-account
+  summary (no errors / some errors / flagged + videos left) and
+  `accounts` in the report. Per-video work is `fetch_one()`, shared with
+  the normal per-account mode.
 - **skipped**: groups skips by reason; `--retry` clears non-permanent ones
   (`--all-reasons` for all, `--reason` to filter).
 - **scan**: read-only. Matches files to accounts by numeric folder name
