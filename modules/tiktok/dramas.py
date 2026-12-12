@@ -19,6 +19,8 @@ Where the series and episodes come from:
   dramas --creator WHO         fetch a creator's series list and show it.
                                WHO = @handle, numeric ID, or the MS4w... secUid
   dramas --get TEXT            download one series' episodes
+  dramas --update               check every saved creator for new series
+  dramas --update --get         ... and download just the new ones
   dramas --creator WHO --get   download every series of that creator
                                (--get TEXT with --creator: only matching titles)
 
@@ -382,11 +384,12 @@ def fresh(iso_text, hours):
     return bool(hours) and age is not None and age * 24 < hours
 
 
-def list_creator(s, dcat, api, who, yt, timeout, refresh=False):
+def list_creator(s, dcat, api, who, yt, timeout, refresh=False, label=None):
     """A creator's series, from the catalog if listed within
     drama_list_max_age hours, else fetched from TikTok. Returns [series id]."""
     uid, sec = resolve_creator(s, dcat, who, yt, timeout)
     c = dcat.creators().get(uid) if uid else None
+    who = label or who
     if not refresh and c and c.get("series") and fresh(c.get("listed"), s.drama_list_max_age):
         print(f"Series list for {who}: {len(c['series'])} saved "
               f"{c['listed'][:16].replace('T', ' ')} (--refresh to fetch again)")
@@ -461,6 +464,9 @@ def run(args, config):
     yt = Ytdlp(s, use_cookies=not args.no_cookies)
     timeout = args.timeout or s.timeout
 
+    if args.update:
+        return update_creators(s, dcat, get_api, yt, timeout, args)
+
     if args.creator:
         sids = list_creator(s, dcat, get_api(), args.creator, yt, timeout, refresh=args.refresh)
         if args.get is not None:
@@ -507,6 +513,39 @@ def run(args, config):
 def one_line(text):
     """Titles can hold line breaks ("Weak Mom: Her Mafia\nSeed"): print on one line."""
     return " ".join(str(text or "").split())
+
+
+def update_creators(s, dcat, get_api, yt, timeout, args):
+    """Check every saved creator for series that weren't there last time.
+    With --get, download just the new ones."""
+    creators = dict(dcat.creators())
+    if not creators:
+        sys.exit("No creators saved yet. Add one with: dramas --creator @handle")
+    new_all = []
+    for n, (uid, c) in enumerate(creators.items(), 1):
+        who = "@" + c["handle"] if c.get("handle") else uid
+        before = set(c.get("series") or [])
+        print(f"\n[{n}/{len(creators)}] {who}")
+        if not c.get("sec_uid"):
+            print("  no secUid saved; run dramas --creator once for this one")
+            continue
+        sids = list_creator(s, dcat, get_api(), c["sec_uid"], yt, timeout, refresh=True, label=who)
+        new = [x for x in sids if x not in before]
+        new_all += new
+        if new:
+            print(f"  {len(new)} NEW series:")
+            for sid in new:
+                d = dcat.get(sid)["series"]
+                print(f"    {sid}  {d.get('episode_count') or '?':>3} eps  {ltr(one_line(d.get('title')))}")
+        else:
+            print(f"  nothing new ({len(sids)} series)")
+        if n < len(creators):
+            pause(s.drama_page_delay_min * 3, s.drama_page_delay_max * 3)
+    print(f"\n{len(new_all)} new series across {len(creators)} creator(s).")
+    if new_all and args.get is not None:
+        return get(s, dcat, get_api(), yt, new_all, args)
+    if new_all:
+        print("Download them with: dramas --update --get")
 
 
 def print_list(s, dcat, sids, footer):
@@ -636,6 +675,8 @@ def add_arguments(p):
     p.add_argument("--refresh", action="store_true",
                    help="fetch lists from TikTok even if saved ones are recent "
                         "(drama_list_max_age); with --name: fetch its episode list")
+    p.add_argument("--update", action="store_true",
+                   help="check every saved creator for new series (with --get: download them)")
     p.add_argument("--creator", metavar="WHO",
                    help="a creator's series: @handle, numeric ID or secUid (MS4w...)")
     p.add_argument("--get", metavar="SERIES", nargs="?", const="",
