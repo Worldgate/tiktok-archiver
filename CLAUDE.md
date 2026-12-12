@@ -332,7 +332,9 @@ tools/
   msToken, X-Bogus=1) but TikTok answered unsigned in his logged-in
   browser, so dramaapi sends cookies.txt via curl_cffi
   (`drama_impersonate`, default "chrome"; `drama_page_delay_min/max`).
-  Unsigned from a script is untested against real TikTok. Replies also
+  Confirmed 2026-12-12: unsigned drama_list from the script returned all
+  232 @aidramalabs.anime series (12,668 episodes). item_list from the
+  script not yet confirmed. Replies also
   carry play/download addresses, even for coin episodes: never used.
   Episodes download through yt-dlp by video ID like any public video, so
   only what plays for him comes down; failures are marked `failed`, not
