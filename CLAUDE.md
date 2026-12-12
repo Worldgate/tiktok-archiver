@@ -423,3 +423,8 @@ TikTok yet.
 - (The old `sort_by_category.py` is covered: change folder_template or
   [tiktok.drives], then `move`.)
 - **export**: accounts to CSV (JSON is already the backup).
+- **Drama episode pages** (checked 2026-12-12): `tiktok.com/shortdrama/episode/<series id>/<episode number>`
+  gives real episode numbers, but yt-dlp says Unsupported URL, and the page
+  HTML has `"vidList":[]`: the episode's video ID is loaded later by
+  JavaScript, not in the page. Using it would mean reverse-engineering
+  TikTok's drama API. Parked; watch history stays the source of episode IDs.
