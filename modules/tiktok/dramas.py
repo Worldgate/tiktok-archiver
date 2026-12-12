@@ -372,6 +372,11 @@ def list_creator(s, dcat, api, who, yt, timeout):
         rows = api.creator_series(sec, pause=lambda: pause(s.drama_page_delay_min,
                                                            s.drama_page_delay_max))
     except ApiError as e:
+        c = dcat.creators().get(uid) if uid else None
+        if c and c.get("series"):
+            print(f"TikTok didn't give the series list ({e}); using the "
+                  f"{len(c['series'])} from {c.get('listed', '')[:10]}")
+            return list(c["series"])
         sys.exit(f"TikTok didn't give the series list: {e}")
     sids = []
     for d in rows:
