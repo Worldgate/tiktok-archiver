@@ -34,7 +34,7 @@ import zipfile
 
 from mogul_core import store
 
-from .common import elapsed, pause, setup, write_report, ytdlp_escape
+from .common import elapsed, pause, setup, write_report, ytdlp_escape, ltr
 from .download import find_downloaded
 from .listing import metadata
 from .ytdlp import Ytdlp, video_url
@@ -148,7 +148,7 @@ def run(args, config):
             sys.exit(f"No series matching '{args.name}'.")
         for sid in hits:
             d = index[sid]
-            print(f"\n{d.get('title')}  (series {sid})\n  {series_folder(s, sid)}")
+            print(f"\n{ltr(d.get('title'))}  (series {sid})\n  {series_folder(s, sid)}")
             for ep, e in sorted(d["episodes"].items(), key=lambda kv: int(kv[0])):
                 state = ("have: " + e["file"]) if e.get("file") else \
                         ("failed: " + e["failed"]["reason"]) if e.get("failed") else "not tried"
@@ -160,8 +160,8 @@ def run(args, config):
     for sid, d in rows:
         eps = d["episodes"]
         have = sum(1 for e in eps.values() if e.get("file"))
-        print(f"{sid:<20} {len(eps):>4} {have:>4}  {d.get('last_watched', '')[:10]}    "
-              f"{(d.get('title') or '')[:60]}")
+        print(f"\u200e{sid:<20} {len(eps):>4} {have:>4}  {d.get('last_watched', '')[:10]}    "
+              f"{ltr((d.get('title') or '')[:60])}")
     print(f"\n{len(rows)} series. Details: dramas --name <id or title>   "
           "Grab the free episodes: dramas --get <id or title>")
 
@@ -173,7 +173,7 @@ def get(s, index, args):
     if len(hits) > 1 and not args.all_matches:
         print(f"'{args.get}' matches {len(hits)} series:")
         for sid in hits:
-            print(f"  {sid}  {index[sid].get('title')}")
+            print(f"  {sid}  {ltr(index[sid].get('title'))}")
         sys.exit("Use the series ID, or --all-matches to get all of them.")
     yt = Ytdlp(s, use_cookies=not args.no_cookies)
     timeout = args.timeout or s.timeout
@@ -184,7 +184,7 @@ def get(s, index, args):
         folder = series_folder(s, sid)
         todo = [ep for ep, e in sorted(d["episodes"].items(), key=lambda kv: int(kv[0]))
                 if not e.get("file") and (args.retry or not e.get("failed"))]
-        print(f"\n{d.get('title')}  (series {sid}): {len(todo)} episode(s) to try\n  → {folder}")
+        print(f"\n{ltr(d.get('title'))}  (series {sid}): {len(todo)} episode(s) to try\n  → {folder}")
         os.makedirs(folder, exist_ok=True)
         for n, ep in enumerate(todo, 1):
             e = d["episodes"][ep]

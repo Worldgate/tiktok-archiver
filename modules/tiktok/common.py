@@ -66,3 +66,16 @@ def days_ago(iso_text):
     if then.tzinfo is None:
         then = then.astimezone()
     return (datetime.datetime.now(datetime.timezone.utc) - then).total_seconds() / 86400
+
+
+def ltr(text):
+    """Text from TikTok (titles, names) made safe to print in a line.
+
+    Arabic and Hebrew titles flip the terminal's reading direction for the
+    whole line, scrambling the columns. The invisible marks here keep the
+    line left-to-right and let the title show in its own direction.
+    Returns "" for None."""
+    if not text:
+        return ""
+    return "\u200e\u2068" + str(text) + "\u2069\u200e"
+

@@ -8,7 +8,7 @@ from mogul_core import store
 
 from . import naming
 from .catalog import clean_name, is_numeric_id, split_tags
-from .common import pause, setup, write_report
+from .common import pause, setup, write_report, ltr
 from .ytdlp import DISCARDED, Ytdlp
 
 
@@ -184,7 +184,7 @@ def info(args, config):
     repaired = sum(1 for v in files if (v.get("status") or {}).get("repaired"))
     unchecked = sum(1 for v in files if not (v.get("status") or {}).get("check"))
     print(acc.label())
-    print(f"  display name : {i.get('display_name') or '—'}")
+    print(f"  display name : {ltr(i.get('display_name')) or '—'}")
     print(f"  status       : {acc.status}" + ("  FLAGGED" if acc.flagged else "")
           + (f"  BLOCKED {acc.info['blocked'].get('date', '')[:10]}"
              + (f" ({acc.info['blocked']['reason']})" if acc.info['blocked'].get('reason') else "")
