@@ -600,6 +600,9 @@ def get(s, dcat, api, yt, sids, args):
         head = f"[series {si}/{len(sids)}] " if len(sids) > 1 else ""
         print(f"\n{head}{ltr(one_line(ser.get('title')))}  (series {sid})")
         eps = data["episodes"]
+        if ser.get("episode_count") == 0 and not eps and not args.refresh:
+            print("  empty series (0 episodes on TikTok), skipped")
+            continue
         complete = (ser.get("episode_count") and len(eps) >= ser["episode_count"]
                     and all(e.get("file") for e in eps.values()))
         skip_list = args.no_list or (not args.refresh and (
