@@ -262,7 +262,9 @@ def merge_episodes(dcat, data, items):
 # ─── folders and names ──────────────────────────────────────────────────
 
 def dramas_root(s):
-    return s._under(None, "dramas_folder")
+    """dramas_folder inside the "dramas" drive from [tiktok.drives] (like a
+    category), else the default base; an absolute dramas_folder wins."""
+    return s._under("dramas", "dramas_folder")
 
 
 def series_folder(s, data):

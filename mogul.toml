@@ -61,6 +61,8 @@ quarantine_folder = "mogul_quarantine/tiktok"
 review_folder = "mogul_review/tiktok"
 
 # Mini drama episodes from "dramas --get": <creator id>/<series id>/E001-<id>.mp4
+# Goes on the drive given as "dramas" under [tiktok.drives] (like a
+# category), else the default base. An absolute path here puts it anywhere.
 dramas_folder = "mogul_dramas/tiktok"
 
 # Mini drama lists come straight from TikTok's website API (yt-dlp has no

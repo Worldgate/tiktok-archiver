@@ -316,7 +316,7 @@ tools/
   creator_handle, episode_count, themes, first/last_watched, listed...},
   `episodes` {video id: {number, duration, watched[], listed, file{...},
   failed{}}}), `mogul_json/tiktok/dramas/creators.json` (uid → handle,
-  sec_uid, series[]), files in `<default base>/mogul_dramas/tiktok/<creator
+  sec_uid, series[]), files in `<dramas drive or default base>/mogul_dramas/tiktok/<creator
   uid>/<series id>/E001-<episode id>.mp4` (setting `dramas_folder`; no
   number known → `<id>.mp4`, renamed once the number shows up). The old
   `mogul_userdata/tiktok/dramas.json` index migrates on first run
@@ -334,7 +334,10 @@ tools/
   (`drama_impersonate`, default "chrome"; `drama_page_delay_min/max`).
   Confirmed 2026-12-12: unsigned drama_list from the script returned all
   232 @aidramalabs.anime series (12,668 episodes). item_list from the
-  script not yet confirmed. Replies also
+  script confirmed too (his first --get, 60 episodes ~10 MB each). A
+  second drama_list run minutes later got `TikTok status 100004`, then
+  worked again: a short rate limit. `[tiktok.drives] dramas = ...` puts
+  the dramas folder on a drive. Replies also
   carry play/download addresses, even for coin episodes: never used.
   Episodes download through yt-dlp by video ID like any public video, so
   only what plays for him comes down; failures are marked `failed`, not
