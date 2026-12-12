@@ -349,7 +349,7 @@ def rename_numbered(s, data):
 
 # ─── creators ───────────────────────────────────────────────────────────
 
-def resolve_creator(s, dcat, who, yt, timeout):
+def resolve_creator(s, dcat, who, yt, timeout, api=None):
     """(uid or None, sec_uid) for @handle / numeric ID / MS4w... secUid."""
     who = who.strip()
     if who.startswith("MS4w"):
@@ -358,8 +358,17 @@ def resolve_creator(s, dcat, who, yt, timeout):
     uid, c = dcat.find_creator(who)
     if c and c.get("sec_uid"):
         return uid, c["sec_uid"]
-    # Ask yt-dlp: the newest video of the account carries the secUid.
     print(f"Looking up {who} ...")
+    # Their profile page carries the secUid, even with no normal videos.
+    if api is not None and not who.isdigit():
+        try:
+            info = api.profile(who)
+            dcat.note_creator(info)
+            dcat.save_creators()
+            return info["uid"] or None, info["sec_uid"]
+        except ApiError as e:
+            print(f"  profile page didn't help ({e}); trying a video instead")
+    # Else ask yt-dlp: the newest video of the account carries the secUid.
     res = yt.listing(tiktok_url(who), timeout, count=1)
     entries = (res.get("dump") or {}).get("entries") or []
     if not entries:
@@ -387,7 +396,7 @@ def fresh(iso_text, hours):
 def list_creator(s, dcat, api, who, yt, timeout, refresh=False, label=None):
     """A creator's series, from the catalog if listed within
     drama_list_max_age hours, else fetched from TikTok. Returns [series id]."""
-    uid, sec = resolve_creator(s, dcat, who, yt, timeout)
+    uid, sec = resolve_creator(s, dcat, who, yt, timeout, api)
     c = dcat.creators().get(uid) if uid else None
     who = label or who
     if not refresh and c and c.get("series") and fresh(c.get("listed"), s.drama_list_max_age):

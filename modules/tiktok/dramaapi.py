@@ -20,7 +20,9 @@ down. The play/download addresses in the replies are never used.
 """
 
 import http.cookiejar
+import json
 import os
+import re
 
 
 class ApiError(Exception):
@@ -91,6 +93,41 @@ class DramaApi:
             cursor = nxt
             if pause:
                 pause()
+
+    def profile(self, handle):
+        """{uid, handle, sec_uid, nickname} from a creator's profile page,
+        which carries the secUid even when the account has no normal videos.
+        Raises ApiError if the page doesn't have it."""
+        handle = handle.strip().lstrip("@")
+        try:
+            r = self.session.get(f"https://www.tiktok.com/@{handle}", timeout=self.timeout,
+                                 headers={"Referer": "https://www.tiktok.com/"})
+        except Exception as e:
+            raise ApiError(f"connection failed: {e}")
+        if r.status_code != 200:
+            raise ApiError(f"profile page: HTTP {r.status_code}")
+        page = r.text or ""
+        user = None
+        m = re.search(r'<script[^>]*id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>',
+                      page, re.S)
+        if m:
+            try:
+                data = json.loads(m.group(1))
+                user = (data.get("__DEFAULT_SCOPE__", {}).get("webapp.user-detail", {})
+                        .get("userInfo", {}).get("user"))
+            except ValueError:
+                user = None
+        if user and user.get("secUid"):
+            return {"uid": str(user.get("id") or ""), "handle": user.get("uniqueId") or handle,
+                    "sec_uid": user["secUid"], "nickname": user.get("nickname")}
+        # Page layout changed? Grab the first secUid that sits near this handle.
+        for m in re.finditer(r'"secUid":"(MS4w[^"]+)"', page):
+            near = page[max(0, m.start() - 600):m.end() + 600]
+            if f'"uniqueId":"{handle}"'.lower() in near.lower():
+                uid = re.search(r'"id":"(\d{5,20})"', near)
+                return {"uid": uid.group(1) if uid else "", "handle": handle,
+                        "sec_uid": m.group(1), "nickname": None}
+        raise ApiError("profile page had no secUid (not logged in, or the account doesn't exist?)")
 
     def creator_series(self, sec_uid, pause=None):
         """[series dict] for one creator, as TikTok sends them."""
