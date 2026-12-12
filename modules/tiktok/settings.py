@@ -13,8 +13,13 @@ DEFAULTS = {
     # Videos from your likes/favorites export, waiting for you to sort.
     # Relative = inside the default base; absolute = anywhere.
     "review_folder": "mogul_review/tiktok",
-    # Free mini drama episodes from "dramas --get", one folder per series.
+    # Mini drama episodes from "dramas --get": <creator id>/<series id>/.
     "dramas_folder": "mogul_dramas/tiktok",
+    # Mini drama lists (dramas --creator, episode lists): the browser
+    # curl_cffi pretends to be, and seconds between pages.
+    "drama_impersonate": "chrome",
+    "drama_page_delay_min": 1,
+    "drama_page_delay_max": 2,
     # Empty = inside mogul_userdata/tiktok/, the private folder for
     # anything tied to this user (never goes to GitHub).
     "state": "",

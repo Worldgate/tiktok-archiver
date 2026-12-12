@@ -98,7 +98,8 @@ modules/tiktok/
   scan.py              catalog files already on disk
   validate.py          validate + silent
   likes.py             likes (export → review pile), review, keep
-  dramas.py            dramas: watched mini dramas index, --get free episodes
+  dramas.py            dramas: own catalog, creators, episode lists, --get
+  dramaapi.py          TikTok's drama list API (curl_cffi + cookies)
 tools/
   list_to_ids.py       standalone helper (not a mogul.py action): old
                        "accounts.py list" output → <category>.txt ID files
@@ -307,21 +308,46 @@ tools/
   `pile_folder()` finds an account at top level or one category down, so
   review shows `→ aigen` and new likes for a sorted account go into its
   sorted folder.
-- **dramas** (built 2026-12-11; Mavrick wants the free AI mini dramas as
-  reference, not paid ones). Index from `Your Activity/Drama Watch
-  History.txt` in every export (`>>> Watch History for <title>:` then
-  `[date UTC] aweme://paidcontent/innerfeed?...collection_id=<series>&...&id=<episode video id>`),
-  merged into `mogul_userdata/tiktok/dramas.json` each run. `--name` lists
-  one series' episodes; `--get SERIES` (ID or title text) runs normal
-  yt-dlp info + download per episode into `<default base>/mogul_dramas/tiktok/<series id>/<episode id>.<ext>`
-  (setting `dramas_folder`); whatever fails (coin-locked, unsupported) is
-  marked `failed` with the reason, not retried without `--retry`. No
-  paywall workarounds, only what plays for free. Untested against real
-  TikTok: yt-dlp (2026.12.06) has no drama-specific support, so whether
-  free episodes come down at all is unknown until his first run. likes
-  sets drama episode IDs aside (result `drama` in likes-done.jsonl) when
-  reading from the exports folder (his real export had a drama episode
-  in the Like List). Episode numbers aren't in the export; sorted by ID.
+- **dramas** (built 2026-12-11, own section + API 2026-12-12). Mavrick
+  wants the free AI mini dramas as reference. Dramas aren't normal posts
+  (@aidramalabs.anime shows 3 videos but has 100+ series), so they have
+  their own catalog and folders: `mogul_json/tiktok/dramas/<series id>.json`
+  (schema `mogul.tiktok.drama`: `series` {drama_id, title, creator_uid,
+  creator_handle, episode_count, themes, first/last_watched, listed...},
+  `episodes` {video id: {number, duration, watched[], listed, file{...},
+  failed{}}}), `mogul_json/tiktok/dramas/creators.json` (uid → handle,
+  sec_uid, series[]), files in `<default base>/mogul_dramas/tiktok/<creator
+  uid>/<series id>/E001-<episode id>.mp4` (setting `dramas_folder`; no
+  number known → `<id>.mp4`, renamed once the number shows up). The old
+  `mogul_userdata/tiktok/dramas.json` index migrates on first run
+  (renamed `.migrated`); old `<root>/<series id>/` files are found and moved
+  by --get. Sources: watch history from every export (`Your
+  Activity/Drama Watch History.txt`, `aweme://paidcontent/innerfeed?...
+  collection_id=<series>&...&id=<episode>`), read every run; and
+  **dramaapi.py**: TikTok's web API, which Mavrick found in Chrome's
+  network tab. `/api/drama/user/drama_list/?aid=1233&secUid=..&count=20&cursor=N`
+  (a creator's series) and `/api/drama/episode/item_list/?aid=1988&dramaID=..&count=24&cursor=N`
+  (episodes: `dramaInfo.DramaVideoData.EpisodeNumber`, normal video `id`,
+  author id/uniqueId/secUid). The site signs them (X-Gnarly, X-Dynosaur,
+  msToken, X-Bogus=1) but TikTok answered unsigned in his logged-in
+  browser, so dramaapi sends cookies.txt via curl_cffi
+  (`drama_impersonate`, default "chrome"; `drama_page_delay_min/max`).
+  Unsigned from a script is untested against real TikTok. Replies also
+  carry play/download addresses, even for coin episodes: never used.
+  Episodes download through yt-dlp by video ID like any public video, so
+  only what plays for him comes down; failures are marked `failed`, not
+  retried without `--retry`. Lock flags (`IsPreview`, `PreviewType`,
+  series `isLimitedFree`) don't match what he sees (episodes 21+ showed
+  PreviewType 1 yet played), so nothing is decided from them. Episode IDs
+  aren't in episode order (E3's ID < E2's): sort by number. Actions:
+  `dramas` (list), `--name X [--refresh]`, `--creator WHO` (@handle,
+  numeric ID or MS4w secUid; handle → secUid via creators.json or yt-dlp's
+  `channel_id` of the newest video) lists their series, `--get X`
+  refreshes the episode list then downloads (`--no-list` skips the API),
+  `--creator WHO --get [TEXT]` all/matching series. likes sets drama
+  episode IDs aside (result `drama` in likes-done.jsonl). The
+  `shortdrama/episode/<series>/<n>` page itself has `"vidList":[]`; yt-dlp
+  says Unsupported URL.
 - **import-old** `--from <old tiktok_metadata>` `[--dumps PATH ...]`:
   read-only on the old data. accounts.db → accounts (create, or fill in
   missing fields; current handle never replaced, old one added to
@@ -423,8 +449,3 @@ TikTok yet.
 - (The old `sort_by_category.py` is covered: change folder_template or
   [tiktok.drives], then `move`.)
 - **export**: accounts to CSV (JSON is already the backup).
-- **Drama episode pages** (checked 2026-12-12): `tiktok.com/shortdrama/episode/<series id>/<episode number>`
-  gives real episode numbers, but yt-dlp says Unsupported URL, and the page
-  HTML has `"vidList":[]`: the episode's video ID is loaded later by
-  JavaScript, not in the page. Using it would mean reverse-engineering
-  TikTok's drama API. Parked; watch history stays the source of episode IDs.

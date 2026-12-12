@@ -60,8 +60,15 @@ quarantine_folder = "mogul_quarantine/tiktok"
 # wherever you point it (an absolute path, e.g. a spare drive).
 review_folder = "mogul_review/tiktok"
 
-# Free mini drama episodes from "dramas --get", one folder per series ID.
+# Mini drama episodes from "dramas --get": <creator id>/<series id>/E001-<id>.mp4
 dramas_folder = "mogul_dramas/tiktok"
+
+# Mini drama lists come straight from TikTok's website API (yt-dlp has no
+# drama support), sent with your cookies.txt. Browser to pretend to be
+# (curl_cffi name, e.g. "chrome", "chrome131") and seconds between pages.
+drama_impersonate = "chrome"
+drama_page_delay_min = 1
+drama_page_delay_max = 2
 
 # These three default to mogul_userdata/tiktok/ (leave them "" for that).
 # Only set them to put something elsewhere.

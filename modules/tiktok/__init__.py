@@ -40,7 +40,7 @@ ACTIONS = {
     "likes": "Download liked/favorited videos from new accounts into the review pile",
     "review": "Show what's in the review pile (from likes)",
     "keep": "Add an account from the review pile and move its files into the library",
-    "dramas": "Index the mini dramas you've watched (from your exports); --get grabs free episodes",
+    "dramas": "Mini dramas: your watched series, a creator's series (--creator), episodes (--get)",
     # bringing in the old scripts' data
     "import-old": "Import accounts, old listings and skips from the old tiktok_metadata folder",
 }
