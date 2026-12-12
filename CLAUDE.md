@@ -261,7 +261,11 @@ tools/
   (picks the like/favorite video files out of it). Source = liked or
   favorited from the file/heading name (`--source` forces one). A video on
   both lists is one entry with both dates. The export has no account, so
-  each video gets `yt-dlp --dump-single-json --skip-download` first; then
+  each video gets `yt-dlp --dump-single-json --skip-download` first, unless
+  the video ID is already in some account's catalog: those are logged
+  ARCHIVED/BLOCKED offline before the run (`"offline": true`, no lookup, no
+  pause; added 2026-12-11 after his 3,828-video run spent ~5s per known
+  video); then
   in catalog → ARCHIVED (skipped, update gets it), blocked (catalog or
   block list) → BLOCKED, else download into the **review pile**
   `<default base>/mogul_review/tiktok/<folder_template>/` (setting

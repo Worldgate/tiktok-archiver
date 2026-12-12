@@ -379,6 +379,24 @@ def likes(args, config):
         log.close()
     if dramas:
         print(f"Mini drama episodes set aside: {len(dramas):,}  (see: mogul.py tiktok dramas)")
+    # Videos the catalog already knows (from an account's listings) need no
+    # lookup at all: the account is right there. Handled here, offline, so
+    # they don't cost a yt-dlp call and a pause each.
+    known = {}
+    for acc in cat.all():
+        for kv in acc.videos:
+            known.setdefault(kv, acc)
+    offline = [(vid, lists, known[vid]) for vid, lists in todo if vid in known]
+    if offline:
+        todo = [(vid, lists) for vid, lists in todo if vid not in known]
+    if offline and not args.dry_run:
+        log = DoneLog(s.likes_done_path)
+        when = store.now()
+        for vid, lists, acc in offline:
+            result = BLOCKED if (acc.blocked or cat.is_blocked(acc.uid)) else ARCHIVED
+            log.add({"video_id": vid, "result": result, "uploader_id": acc.uid,
+                     "date": when, "offline": True, **lists})
+        log.close()
     if args.oldest:
         # Earliest like/favorite date first (no date = last).
         todo.sort(key=lambda item: min([d for d in item[1].values() if d] or ["9999"]))
@@ -387,6 +405,10 @@ def likes(args, config):
     print(f"Found {len(videos):,} video(s): {counts['liked']:,} liked, "
           f"{counts['favorited']:,} favorited (both counted once)")
     print(f"Already dealt with in an earlier run: {already:,}")
+    if offline:
+        nb = sum(1 for _, _, a in offline if a.blocked or cat.is_blocked(a.uid))
+        print(f"Already in the catalog (no lookup needed): {len(offline):,}"
+              + (f"  ({nb:,} from blocked accounts)" if nb else ""))
     print(f"To look up now: {len(todo):,}" + ("  (capped by --limit)" if args.limit else ""))
     print(f"Review pile: {s.review_dir}\n")
     if not todo or args.dry_run:
