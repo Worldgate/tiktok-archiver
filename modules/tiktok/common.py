@@ -69,13 +69,8 @@ def days_ago(iso_text):
 
 
 def ltr(text):
-    """Text from TikTok (titles, names) made safe to print in a line.
-
-    Arabic and Hebrew titles flip the terminal's reading direction for the
-    whole line, scrambling the columns. The invisible marks here keep the
-    line left-to-right and let the title show in its own direction.
-    Returns "" for None."""
-    if not text:
-        return ""
-    return "\u200e\u2068" + str(text) + "\u2069\u200e"
-
+    """Text from TikTok (titles, names) to print. Kept as a hook in one
+    place: invisible direction marks were tried (2026-12-12) and showed as
+    boxes in Mavrick's terminal without stopping Arabic lines from flipping,
+    so it just passes the text through. Returns "" for None."""
+    return str(text) if text else ""

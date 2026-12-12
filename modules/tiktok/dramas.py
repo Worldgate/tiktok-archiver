@@ -160,7 +160,7 @@ def run(args, config):
     for sid, d in rows:
         eps = d["episodes"]
         have = sum(1 for e in eps.values() if e.get("file"))
-        print(f"\u200e{sid:<20} {len(eps):>4} {have:>4}  {d.get('last_watched', '')[:10]}    "
+        print(f"{sid:<20} {len(eps):>4} {have:>4}  {d.get('last_watched', '')[:10]}    "
               f"{ltr((d.get('title') or '')[:60])}")
     print(f"\n{len(rows)} series. Details: dramas --name <id or title>   "
           "Grab the free episodes: dramas --get <id or title>")
