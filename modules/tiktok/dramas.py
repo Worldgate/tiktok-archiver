@@ -451,7 +451,7 @@ def run(args, config):
         if len(hits) > 1 and not args.all_matches:
             print(f"'{args.get}' matches {len(hits)} series:")
             for sid in hits:
-                print(f"  {sid}  {ltr(dcat.get(sid)['series'].get('title'))}")
+                print(f"  {sid}  {ltr(one_line(dcat.get(sid)['series'].get('title')))}")
             sys.exit("Use the series ID, or --all-matches to get all of them.")
         return get(s, dcat, get_api(), yt, hits, args)
 
@@ -475,6 +475,11 @@ def run(args, config):
     print_list(s, dcat, sids, f"{len(sids)} series")
 
 
+def one_line(text):
+    """Titles can hold line breaks ("Weak Mom: Her Mafia\nSeed"): print on one line."""
+    return " ".join(str(text or "").split())
+
+
 def print_list(s, dcat, sids, footer):
     rows = [dcat.get(x) for x in sids]
     rows.sort(key=lambda d: (d["series"].get("last_watched") or "",
@@ -486,14 +491,14 @@ def print_list(s, dcat, sids, footer):
         total = ser.get("episode_count") or len(eps)
         creator = "@" + ser["creator_handle"] if ser.get("creator_handle") else ""
         print(f"{ser['drama_id']:<20} {total:>4} {have:>4}  {(ser.get('last_watched') or '')[:10]:<10}  "
-              f"{creator[:20]:<20} {ltr((ser.get('title') or '')[:60])}")
+              f"{creator[:20]:<20} {ltr(one_line(ser.get('title'))[:60])}")
     print(f"\n{footer}. Details: dramas --name <id or title> [--refresh]   "
           "Download: dramas --get <id or title>")
 
 
 def show_series(s, data):
     ser = data["series"]
-    print(f"\n{ltr(ser.get('title'))}  (series {ser['drama_id']})")
+    print(f"\n{ltr(one_line(ser.get('title')))}  (series {ser['drama_id']})")
     if ser.get("creator_handle"):
         print(f"  by @{ser['creator_handle']} ({ser.get('creator_uid')})")
     if ser.get("episode_count"):
@@ -516,7 +521,7 @@ def get(s, dcat, api, yt, sids, args):
         data = dcat.get(sid)
         ser = data["series"]
         head = f"[series {si}/{len(sids)}] " if len(sids) > 1 else ""
-        print(f"\n{head}{ltr(ser.get('title'))}  (series {sid})")
+        print(f"\n{head}{ltr(one_line(ser.get('title')))}  (series {sid})")
         if not args.no_list:
             new, err = refresh_episodes(s, dcat, api, data)
             if err:
