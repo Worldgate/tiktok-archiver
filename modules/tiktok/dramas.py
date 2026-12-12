@@ -92,11 +92,21 @@ def history_from(path):
 
 
 def drama_episode_ids(s):
-    """Every episode ID in your exports (likes uses this to set them aside)."""
+    """Every episode ID known as a drama episode: your exports' watch history
+    plus every episode list fetched into the drama catalog (likes uses this
+    to set them aside)."""
     from .likes import export_files
     ids = set()
     for path in export_files(s):
         ids.update(ep for _, _, ep, _ in history_from(path))
+    folder = os.path.join(s.catalog_dir, "dramas")
+    if os.path.isdir(folder):
+        for name in os.listdir(folder):
+            if name.endswith(".json") and name[:-5].isdigit():
+                try:
+                    ids.update(store.load(os.path.join(folder, name)).get("episodes", {}))
+                except (OSError, ValueError):
+                    pass
     return ids
 
 

@@ -350,7 +350,9 @@ tools/
   `channel_id` of the newest video) lists their series, `--get X`
   refreshes the episode list then downloads (`--no-list` skips the API),
   `--creator WHO --get [TEXT]` all/matching series. likes sets drama
-  episode IDs aside (result `drama` in likes-done.jsonl). The
+  episode IDs aside (result `drama` in likes-done.jsonl): watch history
+  plus every episode ID in the drama catalog (the Like List itself is plain
+  share/video links, no drama marker). The
   `shortdrama/episode/<series>/<n>` page itself has `"vidList":[]`; yt-dlp
   says Unsupported URL.
 - **import-old** `--from <old tiktok_metadata>` `[--dumps PATH ...]`:
