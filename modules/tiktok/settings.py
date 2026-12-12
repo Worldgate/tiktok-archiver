@@ -20,6 +20,9 @@ DEFAULTS = {
     "drama_impersonate": "chrome",
     "drama_page_delay_min": 1,
     "drama_page_delay_max": 2,
+    # Reuse a saved series/episode list for this many hours before asking
+    # TikTok again (0 = always ask). --refresh ignores it.
+    "drama_list_max_age": 24,
     # Empty = inside mogul_userdata/tiktok/, the private folder for
     # anything tied to this user (never goes to GitHub).
     "state": "",

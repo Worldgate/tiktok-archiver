@@ -349,7 +349,11 @@ tools/
   numeric ID or MS4w secUid; handle → secUid via creators.json or yt-dlp's
   `channel_id` of the newest video) lists their series, `--get X`
   refreshes the episode list then downloads (`--no-list` skips the API),
-  `--creator WHO --get [TEXT]` all/matching series. likes sets drama
+  `--creator WHO --get [TEXT]` all/matching series. Saved lists are reused for
+  `drama_list_max_age` hours (default 24; creators.json `listed`, series
+  `episodes_listed`); series with every episode downloaded aren't listed
+  again; `--refresh` always fetches (added 2026-12-12 so resumed 22-hour
+  runs don't re-ask TikTok for 232 series lists and trip the 100004 limit). likes sets drama
   episode IDs aside (result `drama` in likes-done.jsonl): watch history
   plus every episode ID in the drama catalog (the Like List itself is plain
   share/video links, no drama marker). The

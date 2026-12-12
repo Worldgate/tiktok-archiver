@@ -40,7 +40,7 @@ import zipfile
 
 from mogul_core import store
 
-from .common import elapsed, pause, setup, write_report, ytdlp_escape, ltr
+from .common import days_ago, elapsed, pause, setup, write_report, ytdlp_escape, ltr
 from .dramaapi import ApiError, DramaApi, episode_fields, series_fields
 from .download import find_downloaded
 from .listing import metadata
@@ -376,9 +376,21 @@ def resolve_creator(s, dcat, who, yt, timeout):
     return str(info.get("uploader_id") or ""), sec
 
 
-def list_creator(s, dcat, api, who, yt, timeout):
-    """Fetch a creator's series into the catalog. Returns [series id]."""
+def fresh(iso_text, hours):
+    """Was this fetched less than `hours` ago? (0 = never count as fresh)"""
+    age = days_ago(iso_text)
+    return bool(hours) and age is not None and age * 24 < hours
+
+
+def list_creator(s, dcat, api, who, yt, timeout, refresh=False):
+    """A creator's series, from the catalog if listed within
+    drama_list_max_age hours, else fetched from TikTok. Returns [series id]."""
     uid, sec = resolve_creator(s, dcat, who, yt, timeout)
+    c = dcat.creators().get(uid) if uid else None
+    if not refresh and c and c.get("series") and fresh(c.get("listed"), s.drama_list_max_age):
+        print(f"Series list for {who}: {len(c['series'])} saved "
+              f"{c['listed'][:16].replace('T', ' ')} (--refresh to fetch again)")
+        return list(c["series"])
     print(f"Fetching the series list for {who} ...")
     try:
         rows = api.creator_series(sec, pause=lambda: pause(s.drama_page_delay_min,
@@ -450,7 +462,7 @@ def run(args, config):
     timeout = args.timeout or s.timeout
 
     if args.creator:
-        sids = list_creator(s, dcat, get_api(), args.creator, yt, timeout)
+        sids = list_creator(s, dcat, get_api(), args.creator, yt, timeout, refresh=args.refresh)
         if args.get is not None:
             if args.get:
                 text = args.get.lower()
@@ -539,7 +551,18 @@ def get(s, dcat, api, yt, sids, args):
         ser = data["series"]
         head = f"[series {si}/{len(sids)}] " if len(sids) > 1 else ""
         print(f"\n{head}{ltr(one_line(ser.get('title')))}  (series {sid})")
-        if not args.no_list:
+        eps = data["episodes"]
+        complete = (ser.get("episode_count") and len(eps) >= ser["episode_count"]
+                    and all(e.get("file") for e in eps.values()))
+        skip_list = args.no_list or (not args.refresh and (
+            complete or fresh(ser.get("episodes_listed"), s.drama_list_max_age)))
+        if complete and not args.refresh and not args.retry:
+            print(f"  all {len(eps)} episodes already here")
+            continue
+        if skip_list and not args.no_list:
+            print(f"  episode list: {len(eps)} saved "
+                  f"{(ser.get('episodes_listed') or '')[:16].replace('T', ' ')}")
+        if not skip_list:
             new, err = refresh_episodes(s, dcat, api, data)
             if err:
                 print(f"  episode list: FAILED ({err}); using the {len(data['episodes'])} known")
@@ -611,7 +634,8 @@ def fail(data, vid, reason, when, report):
 def add_arguments(p):
     p.add_argument("--name", help="show one series (series ID or part of the title)")
     p.add_argument("--refresh", action="store_true",
-                   help="with --name: fetch the full episode list from TikTok first")
+                   help="fetch lists from TikTok even if saved ones are recent "
+                        "(drama_list_max_age); with --name: fetch its episode list")
     p.add_argument("--creator", metavar="WHO",
                    help="a creator's series: @handle, numeric ID or secUid (MS4w...)")
     p.add_argument("--get", metavar="SERIES", nargs="?", const="",

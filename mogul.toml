@@ -71,6 +71,10 @@ dramas_folder = "mogul_dramas/tiktok"
 drama_impersonate = "chrome"
 drama_page_delay_min = 1
 drama_page_delay_max = 2
+# Hours a saved series list / episode list is reused before TikTok is asked
+# again (0 = always ask). Series with every episode downloaded aren't
+# asked again at all. --refresh fetches regardless.
+drama_list_max_age = 24
 
 # These three default to mogul_userdata/tiktok/ (leave them "" for that).
 # Only set them to put something elsewhere.
