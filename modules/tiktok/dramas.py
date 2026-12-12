@@ -19,6 +19,7 @@ Where the series and episodes come from:
   dramas --creator WHO         fetch a creator's series list and show it.
                                WHO = @handle, numeric ID, or the MS4w... secUid
   dramas --get TEXT            download one series' episodes
+  dramas --creator all [--get]  every saved creator's series (and download them)
   dramas --update               check every saved creator for new series
   dramas --update --get         ... and download just the new ones
   dramas --creator WHO --get   download every series of that creator
@@ -476,8 +477,20 @@ def run(args, config):
     if args.update:
         return update_creators(s, dcat, get_api, yt, timeout, args)
 
-    if args.creator:
+    if args.creator and args.creator.lower() == "all":
+        # Every saved creator (creators.json), each from its saved list if recent.
+        sids = []
+        for uid, c in dict(dcat.creators()).items():
+            if not c.get("sec_uid"):
+                continue
+            label = "@" + c["handle"] if c.get("handle") else uid
+            sids += [x for x in list_creator(s, dcat, get_api(), c["sec_uid"], yt, timeout,
+                                             refresh=args.refresh, label=label) if x not in sids]
+        if not sids:
+            sys.exit("No creators saved yet. Add one with: dramas --creator @handle")
+    elif args.creator:
         sids = list_creator(s, dcat, get_api(), args.creator, yt, timeout, refresh=args.refresh)
+    if args.creator:
         if args.get is not None:
             if args.get:
                 text = args.get.lower()
@@ -690,7 +703,7 @@ def add_arguments(p):
     p.add_argument("--update", action="store_true",
                    help="check every saved creator for new series (with --get: download them)")
     p.add_argument("--creator", metavar="WHO",
-                   help="a creator's series: @handle, numeric ID or secUid (MS4w...)")
+                   help="a creator's series: @handle, numeric ID, secUid (MS4w...), or all = every saved creator")
     p.add_argument("--get", metavar="SERIES", nargs="?", const="",
                    help="download a series' episodes (with --creator: all of that "
                         "creator's series, or only titles matching SERIES)")

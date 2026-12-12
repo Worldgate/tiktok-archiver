@@ -351,7 +351,8 @@ tools/
   refreshes the episode list then downloads (`--no-list` skips the API),
   `--creator WHO --get [TEXT]` all/matching series. `--update` (2026-12-12) re-lists every
   creator in creators.json and reports series not in their saved list;
-  `--update --get` downloads just those. Saved lists are reused for
+  `--update --get` downloads just those. `--creator all [--get]` = every creator in
+  creators.json (saved lists reused while fresh). Saved lists are reused for
   `drama_list_max_age` hours (default 24; creators.json `listed`, series
   `episodes_listed`); series with every episode downloaded aren't listed
   again; `--refresh` always fetches (added 2026-12-12 so resumed 22-hour
