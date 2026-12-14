@@ -19,9 +19,13 @@ at now.
                into place, then remove the original.
 
 Nothing is ever overwritten. If the destination already has a file with
-that name, the original is left where it is and reported (DUPLICATE if
-it's byte-for-byte the same, CONFLICT if it differs), so you can check
-and delete by hand. Empty folders left behind are removed.
+that name:
+  DUPLICATE (byte-for-byte the same): the original is moved to
+             mogul_duplicates/tiktok/ on the drive it came from (setting
+             duplicates_folder), same subfolders, so you can check and
+             delete them. --keep-duplicates leaves them where they are.
+  CONFLICT (different file): both are left alone; check by hand.
+Empty folders left behind are removed.
 
 Video names don't change and the catalog stores no paths, so nothing in
 the catalog needs updating: afterwards it just finds the files in the
@@ -110,6 +114,21 @@ def relocate_folder(src_dir, dst_dir):
     except OSError:
         pass
     return moved, left
+
+
+def duplicate_path(s, src, root):
+    """Where a DUPLICATE original goes: duplicates_folder on the drive the
+    file came from, keeping its folders below the root it was found in."""
+    sub = s.data.get("duplicates_folder") or "mogul_duplicates/tiktok"
+    rel = os.path.relpath(src, root)
+    if os.path.isabs(os.path.expanduser(sub)):
+        return os.path.join(s.config.resolve(sub), rel)
+    bases = sorted({s.default_base, *s.drives.values()}, key=len, reverse=True)
+    for base in bases:
+        if os.path.abspath(src).startswith(os.path.abspath(base) + os.sep):
+            return os.path.join(base, sub, rel)
+    # a --from folder outside every drive base: next to it
+    return os.path.join(os.path.dirname(os.path.abspath(root)), "mogul_duplicates", rel)
 
 
 def unknown_incoming(s, cat):
@@ -212,15 +231,39 @@ def run(args, config):
 
     progress = Progress([p[1] for p in plan])
     report = {"moved": [], "duplicate": [], "conflict": [], "errors": []}
+    dup_dirs = set()
     for n, (acc, src, dst, root) in enumerate(plan, 1):
         tag = progress.tag(n)
         name = os.path.basename(src)
         if os.path.exists(dst):
             same = (os.path.getsize(dst) == os.path.getsize(src)
                     and hashing.whole_file_xxh64(dst) == hashing.whole_file_xxh64(src))
-            key = "duplicate" if same else "conflict"
-            print(f"{tag} {key.upper():<9} {name}  (already in the new folder; original left)")
-            report[key].append({"from": src, "to": dst})
+            if not same:
+                print(f"{tag} CONFLICT  {name}  (different file already in the new folder; "
+                      "both kept)")
+                report["conflict"].append({"from": src, "to": dst})
+                continue
+            if args.keep_duplicates:
+                print(f"{tag} DUPLICATE {name}  (already in the new folder; original left)")
+                report["duplicate"].append({"from": src, "to": dst})
+                continue
+            dup = duplicate_path(s, src, root)
+            if os.path.exists(dup):
+                print(f"{tag} DUPLICATE {name}  (a copy is already in {os.path.dirname(dup)}; "
+                      "original left)")
+                report["duplicate"].append({"from": src, "to": dst})
+                continue
+            try:
+                os.makedirs(os.path.dirname(dup), exist_ok=True)
+                move_file(src, dup)
+            except OSError as e:
+                print(f"{tag} ERROR     {name}  (moving duplicate aside: {e})")
+                report["errors"].append({"from": src, "to": dup, "error": str(e)})
+                continue
+            print(f"{tag} DUPLICATE {name}  (same file already there; original set aside)")
+            report["duplicate"].append({"from": src, "to": dst, "set_aside": dup})
+            dup_dirs.add(os.path.dirname(dup))
+            remove_empty(os.path.dirname(src), root)
             continue
         try:
             how = move_file(src, dst)
@@ -235,8 +278,15 @@ def run(args, config):
     print(f"\n{'─' * 50}")
     print(f"Moved      : {len(report['moved']):,}")
     if report["duplicate"]:
-        print(f"Duplicates : {len(report['duplicate']):,} (same file already there; originals left "
-              "for you to delete)")
+        aside = sum(1 for d in report["duplicate"] if d.get("set_aside"))
+        print(f"Duplicates : {len(report['duplicate']):,} (same file already in the new folder)")
+        if aside:
+            roots = sorted({os.path.dirname(d) for d in dup_dirs})
+            print(f"             {aside:,} original(s) set aside for you to check and delete:")
+            for r in roots:
+                print(f"               {r}")
+        if aside < len(report["duplicate"]):
+            print(f"             {len(report['duplicate']) - aside:,} left where they were")
     if report["conflict"]:
         print(f"Conflicts  : {len(report['conflict']):,} (different file with the same name; "
               "both kept, check by hand)")
@@ -256,4 +306,7 @@ def add_arguments(p):
     p.add_argument("--old-template", metavar="TEMPLATE",
                    help="the folder_template the files are in now, if you changed it "
                         "(e.g. \"{uid19}\")")
+    p.add_argument("--keep-duplicates", action="store_true",
+                   help="leave DUPLICATE originals where they are instead of moving them to "
+                        "mogul_duplicates/tiktok/")
     p.add_argument("--dry-run", action="store_true", help="show what would move")

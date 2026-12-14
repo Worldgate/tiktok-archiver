@@ -382,8 +382,10 @@ tools/
   removed from the settings) with the current folder_template (plus `--old-template`), and
   moves every file into the folder the settings point at now. Same
   filesystem → rename; otherwise copy to `.part`, check size + xxh64,
-  rename, delete original. Never overwrites: DUPLICATE (same bytes) /
-  CONFLICT (differs) leave the original in place. Removes emptied
+  rename, delete original. Never overwrites: DUPLICATE (same bytes)
+  originals go to `mogul_duplicates/tiktok/` on the drive they came from
+  (setting `duplicates_folder`, added 2026-12-13 so incoming ends up empty;
+  `--keep-duplicates` leaves them); CONFLICT (differs) stays put. Removes emptied
   folders. scan reports files in the wrong place as MISPLACED (not
   MISSING). `tag --primary` prints a move hint when the folder changes.
   Tested across two filesystems (/dev/shm vs disk). Finds folders named

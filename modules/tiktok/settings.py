@@ -10,6 +10,10 @@ DEFAULTS = {
     "incoming_folder": "mogul_incoming/tiktok",
     "blocked_folder": "mogul_blocked/tiktok",
     "quarantine_folder": "mogul_quarantine/tiktok",
+    # Where "move" puts an original whose exact copy is already in the new
+    # folder (DUPLICATE), so nothing is left behind and you can check them
+    # before deleting. Relative = on the same drive the file came from.
+    "duplicates_folder": "mogul_duplicates/tiktok",
     # Videos from your likes/favorites export, waiting for you to sort.
     # Relative = inside the default base; absolute = anywhere.
     "review_folder": "mogul_review/tiktok",

@@ -53,6 +53,9 @@ library_folder = "mogul_library/tiktok"
 incoming_folder = "mogul_incoming/tiktok"
 blocked_folder = "mogul_blocked/tiktok"
 quarantine_folder = "mogul_quarantine/tiktok"
+# move: where an original goes when the exact same file is already in its new
+# folder (DUPLICATE), so you can check and delete. Same drive it came from.
+duplicates_folder = "mogul_duplicates/tiktok"
 
 # Review pile for "likes": videos from your likes/favorites export, from
 # accounts you don't archive yet, one folder per account ID. They have no
