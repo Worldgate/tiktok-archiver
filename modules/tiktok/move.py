@@ -73,6 +73,33 @@ def move_file(src, dst):
     return "copied"
 
 
+def numbered(path):
+    """path if it's free, else the same name with -2, -3, ... before the
+    extension: 2025.02.03-7467300438342290734-2.mp4. (The short number
+    can't be mistaken for the video ID.)"""
+    if not os.path.exists(path):
+        return path
+    stem, ext = os.path.splitext(path)
+    n = 2
+    while os.path.exists(f"{stem}-{n}{ext}"):
+        n += 1
+    return f"{stem}-{n}{ext}"
+
+
+def account_duplicates_folder(s, acc):
+    """duplicates_folder on the drive the account is stored on, with the
+    account's folder inside: <base>/mogul_duplicates/tiktok/<account id>/."""
+    sub = s.data.get("duplicates_folder") or "mogul_duplicates/tiktok"
+    if os.path.isabs(os.path.expanduser(sub)):
+        root = s.config.resolve(sub)
+    else:
+        root = os.path.normpath(os.path.join(s.base_for(acc.category), sub))
+    rel = os.path.relpath(naming.account_folder(s, acc),
+                          s.blocked_for(acc.category) if acc.blocked
+                          else s.library_for(acc.category))
+    return os.path.join(root, rel)
+
+
 def files_in(folder):
     try:
         names = sorted(os.listdir(folder))

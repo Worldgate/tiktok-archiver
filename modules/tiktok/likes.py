@@ -13,6 +13,9 @@ bookmarks, request your TikTok data, then
   keep --sorted             or: drag account folders into category
                             folders in the pile (aigen/, horror/...)
                             and keep them all at once
+  keep --archived           accounts in the pile you already archive:
+                            move their files in; videos already in the
+                            library go to that drive's duplicates folder
   keep <id> --category X    add the account, move its review files into
                             the library (right drive for X), keep the
                             "liked on" dates; then update + download for
@@ -42,15 +45,15 @@ import time
 import zipfile
 from types import SimpleNamespace
 
-from mogul_core import store
+from mogul_core import hashing, store
 
 from . import naming
 from .catalog import split_tags
-from .common import elapsed, pause, setup, write_report, ytdlp_escape
+from .common import elapsed, ltr, pause, setup, write_report, ytdlp_escape
 from .download import adopt_file, find_downloaded, files_on_disk
 from .listing import merge, metadata
 from .media import ProbeError, describe
-from .move import move_file, remove_empty
+from .move import account_duplicates_folder, move_file, numbered, remove_empty
 from .ytdlp import Ytdlp, video_url
 
 REVIEW_SCHEMA = "mogul.tiktok.review"
@@ -640,16 +643,186 @@ def review(args, config):
 
 def keep(args, config):
     s, cat = setup(config)
+    if args.archived:
+        return keep_archived(s, cat, args)
     if args.sorted:
         return keep_sorted(s, cat, args)
     if not args.names:
-        sys.exit("Give account ID(s) from the review pile, or use --sorted.")
+        sys.exit("Give account ID(s) from the review pile, or use --sorted or --archived.")
     tags = split_tags(args.category)
     if not tags:
         sys.exit("--category is required (e.g. --category aigen). "
                  "Extra comma-separated tags are added too.")
     for name in args.names:
         keep_one(s, cat, name, tags, args)
+
+
+def pile_account_folders(s):
+    """Every account folder in the pile: [(uid, folder, category folder or None)].
+    Top level and one category folder down."""
+    out = []
+    roots = [(s.review_dir, None)] + [(p, c) for c, p in category_folders(s).items()]
+    for root, category in roots:
+        try:
+            names = sorted(os.listdir(root))
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(root, name)
+            if name.isdigit() and os.path.isdir(path):
+                out.append((name.lstrip("0") or "0", path, category))
+    return out
+
+
+def same_file(a, b):
+    return (os.path.getsize(a) == os.path.getsize(b)
+            and hashing.whole_file_xxh64(a) == hashing.whole_file_xxh64(b))
+
+
+def bring_in(s, acc, data, src_folder, when, report=None):
+    """Move an account's review files into its home folder (library, or
+    blocked folder if blocked; right drive for its category).
+
+    A video that's already there (same video ID, any name) isn't touched in
+    the library: the review copy goes to the duplicates folder on the
+    account's drive (<base>/mogul_duplicates/tiktok/<account id>/), with
+    -2, -3... added if that name's taken, so you can compare by hand.
+
+    The review notes (listing details, liked/favorited dates) go into the
+    catalog. Returns (moved, same, different, errors)."""
+    target = naming.account_folder(s, acc)
+    dup_dir = account_duplicates_folder(s, acc)
+    on_disk = files_on_disk(src_folder, s.ext_set)
+    in_target = files_on_disk(target, s.ext_set)
+    notes = (data or {}).get("videos", {})
+    for vid, v in notes.items():
+        # What the video looked like when fetched, plus when you liked it.
+        entry = dict(v.get("listing") or {}, id=vid)
+        merge(acc, [entry], v.get("fetched") or when, complete=False)
+        if v.get("likes"):
+            acc.video(vid)["likes"] = v["likes"]
+    moved = same = different = errors = 0
+    for vid, src in on_disk.items():
+        name = os.path.basename(src)
+        existing = in_target.get(vid)
+        if not existing and os.path.exists(os.path.join(target, name)):
+            existing = os.path.join(target, name)
+        try:
+            if existing:
+                identical = same_file(src, existing)
+                dst = numbered(os.path.join(dup_dir, name))
+                os.makedirs(dup_dir, exist_ok=True)
+                move_file(src, dst)
+                if identical:
+                    same += 1
+                else:
+                    different += 1
+                if report is not None:
+                    report["duplicates"].append({"account": acc.uid, "video": vid,
+                                                 "from": src, "to": dst, "in_library": existing,
+                                                 "identical": identical})
+                continue
+            os.makedirs(target, exist_ok=True)
+            dst = os.path.join(target, name)
+            move_file(src, dst)
+        except OSError as e:
+            errors += 1
+            print(f"    ERROR {name}: {e}")
+            if report is not None:
+                report["errors"].append({"account": acc.uid, "from": src, "error": str(e)})
+            continue
+        moved += 1
+        if report is not None:
+            report["moved"].append({"account": acc.uid, "video": vid, "from": src, "to": dst})
+        f = acc.video(vid).get("file")
+        recorded = f and f.get("location") != "quarantine" and \
+            os.path.exists(os.path.join(target, f.get("filename", "")))
+        if not recorded:
+            adopt_file(s, acc, vid, dst, when)
+    acc.save()
+    remove_empty(src_folder, s.review_dir)
+    if not files_on_disk(src_folder, s.ext_set):
+        path = review_data_path(s, acc.uid)
+        if os.path.isfile(path):
+            os.remove(path)
+    return moved, same, different, errors
+
+
+def dup_text(same, different, dup_dir):
+    if not (same or different):
+        return ""
+    parts = []
+    if same:
+        parts.append(f"{same} identical")
+    if different:
+        parts.append(f"{different} different")
+    return f"; {same + different} already in the library → duplicates ({', '.join(parts)})"
+
+
+def keep_archived(s, cat, args):
+    """Every account in the pile that's already in the catalog (archived or
+    blocked): move its files in, duplicates to the duplicates folder."""
+    folders = pile_account_folders(s)
+    if not folders:
+        print(f"No account folders in the review pile ({s.review_dir}).")
+        return
+    todo, unknown, blocked_only = [], 0, 0
+    for uid, folder, category in folders:
+        acc = cat.by_uid(uid)
+        if acc:
+            todo.append((acc, folder))
+        elif cat.is_blocked(uid):
+            blocked_only += 1
+        else:
+            unknown += 1
+    print(f"Review pile: {s.review_dir}")
+    print(f"  {len(folders):,} account folder(s): {len(todo):,} already in the catalog, "
+          f"{unknown:,} not (left alone)"
+          + (f", {blocked_only:,} on the block list but not in the catalog (left alone)"
+             if blocked_only else ""))
+    if not todo:
+        return
+    if args.dry_run:
+        n_new = n_dup = 0
+        for acc, folder in todo:
+            on_disk = files_on_disk(folder, s.ext_set)
+            in_target = files_on_disk(naming.account_folder(s, acc), s.ext_set)
+            dup = sum(1 for v in on_disk if v in in_target)
+            n_new += len(on_disk) - dup
+            n_dup += dup
+            print(f"  @{ltr(acc.handle)} ({acc.uid}, {acc.category}"
+                  + (", blocked" if acc.blocked else "")
+                  + f"): {len(on_disk) - dup} to move in, {dup} already there → duplicates")
+        print(f"\nDRY RUN — nothing moved. Would move {n_new:,} file(s) in "
+              f"and {n_dup:,} to duplicates.")
+        return
+
+    print()
+    when = store.now()
+    report = {"moved": [], "duplicates": [], "errors": []}
+    total = [0, 0, 0, 0]
+    width = len(str(len(todo)))
+    for n, (acc, folder) in enumerate(todo, 1):
+        data = load_review(s, acc.uid)
+        counts = bring_in(s, acc, data, folder, when, report)
+        total = [a + b for a, b in zip(total, counts)]
+        moved, same, different, errors = counts
+        print(f"[{n:>{width}}/{len(todo)}] @{ltr(acc.handle)}: {moved} moved in"
+              + dup_text(same, different, None)
+              + (f"; {errors} error(s), left in the pile" if errors else ""))
+    moved, same, different, errors = total
+    print(f"\n{'─' * 50}")
+    print(f"Moved in    : {moved:,}")
+    print(f"Duplicates  : {same + different:,} ({same:,} identical, {different:,} different)")
+    if same + different:
+        dirs = sorted({os.path.dirname(os.path.dirname(d["to"])) for d in report["duplicates"]})
+        print("              compare and delete by hand in:")
+        for d in dirs:
+            print(f"                {d}")
+    if errors:
+        print(f"Errors      : {errors:,} (files left in the pile)")
+    print(f"Not in the catalog, left in the pile: {unknown + blocked_only:,} account folder(s)")
+    write_report(s, "keep-archived", report)
 
 
 def keep_sorted(s, cat, args):
@@ -674,7 +847,7 @@ def keep_sorted(s, cat, args):
         print(f"\n── {category}: {len(ids)} account(s) ──")
         for folder_name in ids:
             uid = folder_name.lstrip("0") or "0"
-            if not load_review(s, uid):
+            if not load_review(s, uid) and not cat.by_uid(uid):
                 print(f"{folder_name}: no notes for it in the pile (not from likes?), "
                       "left alone. Add it with add + move instead.")
                 continue
@@ -691,20 +864,27 @@ def keep_sorted(s, cat, args):
 
 def keep_one(s, cat, name, tags, args):
     data = find_review(s, name)
+    acc = None
     if not data:
-        print(f"{name}: not in the review pile (see mogul.py tiktok review)")
-        return
-    a = data["account"]
+        key = name.strip().lstrip("@")
+        acc = cat.find(key) if not key.isdigit() else cat.by_uid(key.lstrip("0") or "0")
+        if not acc or not files_on_disk(pile_folder(s, acc.uid, acc.handle)[0], s.ext_set):
+            print(f"{name}: not in the review pile (see mogul.py tiktok review)")
+            return
+        a = {"uploader_id": acc.uid, "handle": acc.handle}
+    else:
+        a = data["account"]
     uid = a["uploader_id"]
     when = store.now()
-    if (cat.is_blocked(uid) or cat.is_blocked(a.get("handle") or "")) and not args.force:
+    acc = acc or cat.by_uid(uid)
+    if not acc and (cat.is_blocked(uid) or cat.is_blocked(a.get("handle") or "")) \
+            and not args.force:
         print(f"@{a.get('handle')} ({uid}) is on the block list. Unblock it first, "
               "or use --force.")
         return
-    acc = cat.by_uid(uid)
     if acc:
-        print(f"@{acc.handle} ({uid}) is already in the catalog ({acc.category}); "
-              "moving its review files in.")
+        print(f"@{acc.handle} ({uid}) is already in the catalog ({acc.category}"
+              + (", blocked" if acc.blocked else "") + "); moving its review files in.")
     else:
         if args.dry_run:
             print(f"Would add @{a.get('handle')} ({uid}) as {tags[0]}")
@@ -721,39 +901,18 @@ def keep_one(s, cat, name, tags, args):
                   + (f"  tags: {', '.join(tags)}" if len(tags) > 1 else ""))
 
     src_folder, _ = pile_folder(s, uid, a.get("handle"))
-    on_disk = files_on_disk(src_folder, s.ext_set)
     if args.dry_run:
+        on_disk = files_on_disk(src_folder, s.ext_set)
         target = naming.account_folder(s, acc) if acc else s.library_for(tags[0])
         print(f"  would move {len(on_disk)} file(s)\n    from {src_folder}\n    to   {target}")
         return
 
     target = naming.account_folder(s, acc)
-    os.makedirs(target, exist_ok=True)
-    moved = dup = 0
-    for vid, v in data["videos"].items():
-        # What the video looked like when fetched, plus when you liked it.
-        entry = dict(v.get("listing") or {}, id=vid)
-        merge(acc, [entry], v.get("fetched") or when, complete=False)
-        if v.get("likes"):
-            acc.video(vid)["likes"] = v["likes"]
-        src = on_disk.get(vid)
-        if not src:
-            continue  # you deleted that one: leave it for download to decide
-        dst = os.path.join(target, os.path.basename(src))
-        if os.path.exists(dst):
-            dup += 1
-            continue
-        move_file(src, dst)
-        moved += 1
-        if not acc.video(vid).get("file"):
-            adopt_file(s, acc, vid, dst, when)
-    acc.save()
-    remove_empty(src_folder, s.review_dir)
-    left = files_on_disk(src_folder, s.ext_set)
-    if not left:
-        os.remove(review_data_path(s, uid))
-    print(f"  moved {moved} file(s) to {target}"
-          + (f"; {dup} already there (left in the pile to delete by hand)" if dup else ""))
+    moved, same, different, errors = bring_in(s, acc, data, src_folder, when)
+    print(f"  moved {moved} file(s) to {target}" + dup_text(same, different, None)
+          + (f"; {errors} error(s), left in the pile" if errors else ""))
+    if same or different:
+        print(f"  duplicates: {account_duplicates_folder(s, acc)}")
     print(f"  Full scrape: mogul.py tiktok update --name {uid} && "
           f"mogul.py tiktok download --name {uid}")
 
@@ -790,6 +949,10 @@ def add_arguments(action, p):
         p.add_argument("--sorted", action="store_true",
                        help="keep every account you dragged into a category folder "
                             "in the pile (folder name = category)")
+        p.add_argument("--archived", action="store_true",
+                       help="every account in the pile that's already in the catalog: "
+                            "move its files to where they go; videos already there go to "
+                            "the duplicates folder on that drive (-2, -3... if taken)")
         p.add_argument("--notes", help="a note to keep with the account")
         p.add_argument("--force", action="store_true", help="keep even if it's blocked")
         p.add_argument("--dry-run", action="store_true", help="show what would happen")

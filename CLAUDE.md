@@ -308,6 +308,22 @@ tools/
   `pile_folder()` finds an account at top level or one category down, so
   review shows `→ aigen` and new likes for a sorted account go into its
   sorted folder.
+  **keep --archived** (2026-12-19; Mavrick had ~8,000 pile folders, some
+  for accounts already archived): every account folder in the pile (top
+  level or in a category folder) whose account is in the catalog (blocked
+  ones too: they go to the blocked folder) gets `bring_in()`: review notes
+  merged, files moved to the account's home folder. A video already there
+  (matched by **video ID**, any filename, or same name) is never touched
+  in the library: the review copy goes to `account_duplicates_folder()` =
+  `<account's drive base>/mogul_duplicates/tiktok/<folder_template>/`
+  (move.py), named with `-2`, `-3`... (`numbered()`) if taken, because a
+  newer copy is sometimes better and he compares by hand. Identical vs
+  different is reported (xxh64), both go to duplicates. Accounts not in
+  the catalog are left alone. `--dry-run` counts. Report
+  `tiktok-keep-archived_*.json`. `keep ID` / `keep --sorted` use the same
+  `bring_in()` now (duplicates used to stay in the pile). Note: `move`'s
+  own DUPLICATE handling still puts originals on the drive they came
+  from (incoming cleanup), unchanged.
 - **dramas** (built 2026-12-11, own section + API 2026-12-12). Mavrick
   wants the free AI mini dramas as reference. Dramas aren't normal posts
   (@aidramalabs.anime shows 3 videos but has 100+ series), so they have

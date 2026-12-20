@@ -163,6 +163,11 @@ mogul.py tiktok keep 7000000000000000003 --category aigen
 # or sort many at once: make folders named after categories inside the
 # pile (aigen/, horror/...), drag account folders into them, then
 mogul.py tiktok keep --sorted
+# accounts in the pile you already archive: move their files in; any video
+# already in the library goes to that drive's mogul_duplicates/tiktok/<id>/
+# (-2, -3... added if the name's taken) so you can compare by hand
+mogul.py tiktok keep --archived --dry-run
+mogul.py tiktok keep --archived
 mogul.py tiktok update --name 7000000000000000003
 mogul.py tiktok download --name 7000000000000000003
 ```
@@ -199,7 +204,7 @@ fetches what's new, and folders you deleted don't come back.
 | `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--oldest`, `--retry-dead`, `--dry-run`) |
 | `dramas` | Index of the mini dramas you've watched, from your exports (`--name` one series, `--get SERIES` downloads the episodes that play for free, `--retry`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
-| `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile |
+| `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile; `keep --archived` does every account in the pile that's already in the catalog (videos already in the library → that drive's duplicates folder) |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |
 
 ## Where things go
