@@ -93,6 +93,8 @@ modules/tiktok/
   update.py            video lists into the catalog
   legacy.py            import-old: old accounts.db, flatdumps, skips
   move.py              move account folders to where the settings say
+  sort.py              sort: library folders → <sorted_folder>/<category>/<id>/
+                       (out of the library, for vetting; move --from brings back)
   showsettings.py      settings: which files were read, where each category goes
   download.py          download + skipped
   scan.py              catalog files already on disk

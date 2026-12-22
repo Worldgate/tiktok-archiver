@@ -14,6 +14,8 @@ DEFAULTS = {
     # folder (DUPLICATE), so nothing is left behind and you can check them
     # before deleting. Relative = on the same drive the file came from.
     "duplicates_folder": "mogul_duplicates/tiktok",
+    # sort: <sorted_folder>/<category>/<id>/. Relative = on the same drive.
+    "sorted_folder": "mogul_sorted",
     # Videos from your likes/favorites export, waiting for you to sort.
     # Relative = inside the default base; absolute = anywhere.
     "review_folder": "mogul_review/tiktok",

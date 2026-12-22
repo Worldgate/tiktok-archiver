@@ -201,6 +201,7 @@ fetches what's new, and folders you deleted don't come back.
 | `silent ID ...` | Mark videos as really silent (`--folder` takes IDs from filenames) |
 | `settings` | Show which settings files were read and where each category's files go (`--name`) |
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
+| `sort` | Take account folders out of the library into `mogul_sorted/<category>/<id>/` on the same drive (`--category`, `--name`, `--to FOLDER`, `--from`, `--dry-run`). Bring some back: `move --from .../mogul_sorted/aigen --name ID` |
 | `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--oldest`, `--retry-dead`, `--dry-run`) |
 | `dramas` | Index of the mini dramas you've watched, from your exports (`--name` one series, `--get SERIES` downloads the episodes that play for free, `--retry`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |

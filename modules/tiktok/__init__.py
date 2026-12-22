@@ -36,6 +36,7 @@ ACTIONS = {
     "silent": "Mark videos as really silent and bring them back from quarantine",
     "settings": "Show which settings files were read and where each category's files go",
     "move": "Move account folders to where the settings say (e.g. another drive)",
+    "sort": "Move account folders out of the library into <folder>/<category>/<id>/",
     # your likes / favorites → review pile
     "likes": "Download liked/favorited videos from new accounts into the review pile",
     "review": "Show what's in the review pile (from likes)",
@@ -83,6 +84,9 @@ def run(action, args, config):
     if action == "move":
         from . import move
         return move.run(args, config)
+    if action == "sort":
+        from . import sort
+        return sort.run(args, config)
     if action == "settings":
         from . import showsettings
         return showsettings.run(args, config)
@@ -117,6 +121,9 @@ def add_arguments(action, parser):
     elif action == "move":
         from . import move
         move.add_arguments(parser)
+    elif action == "sort":
+        from . import sort
+        sort.add_arguments(parser)
     elif action == "settings":
         from . import showsettings
         showsettings.add_arguments(parser)

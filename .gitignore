@@ -6,6 +6,7 @@ mogul_review/
 mogul_dramas/
 mogul_blocked/
 mogul_duplicates/
+mogul_sorted/
 
 # Safety net: block audio/video files anywhere in the repo
 *.mp4

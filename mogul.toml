@@ -57,6 +57,10 @@ quarantine_folder = "mogul_quarantine/tiktok"
 # folder (DUPLICATE), so you can check and delete. Same drive it came from.
 duplicates_folder = "mogul_duplicates/tiktok"
 
+# sort: account folders go to <sorted_folder>/<category>/<account id>/.
+# A plain name = on the drive each account is on now (instant).
+sorted_folder = "mogul_sorted"
+
 # Review pile for "likes": videos from your likes/favorites export, from
 # accounts you don't archive yet, one folder per account ID. They have no
 # category yet, so this sits in the default base (a plain path) or
