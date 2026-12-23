@@ -21,13 +21,7 @@ import os
 from .catalog import split_tags
 from .common import setup, write_report
 from .move import files_in, relocate_folder, same_device
-from .naming import safe
-
-
-def folder_uid(name):
-    """'0007000...' or '7000..._handle' -> '7000...'; None if not an ID folder."""
-    digits = name.split("_", 1)[0]
-    return (digits.lstrip("0") or "0") if digits.isdecimal() else None
+from .naming import id_folders, safe
 
 
 def run(args, config):
@@ -66,11 +60,8 @@ def run(args, config):
         if not os.path.isdir(root):
             print(f"Folder not found (skipped): {root}")
             continue
-        for name in sorted(os.listdir(root)):
-            src = os.path.join(root, name)
-            uid = folder_uid(name)
-            if not uid or not os.path.isdir(src) or os.path.islink(src):
-                continue
+        for uid, src in id_folders(root):
+            name = os.path.basename(src)
             acc = accounts.get(uid)
             if not acc:
                 unknown.append(src)

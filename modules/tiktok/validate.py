@@ -93,7 +93,7 @@ def repair(s, yt, vid, path, timeout):
 
 
 def quarantine(s, acc, v, path, dry_run):
-    dest_dir = naming.account_folder(s, acc, s.quarantine_for(acc.category))
+    dest_dir = naming.quarantine_home(s, acc)
     dest = os.path.join(dest_dir, os.path.basename(path))
     if dry_run:
         print(f"    would move to {dest_dir}")

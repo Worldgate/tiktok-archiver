@@ -18,6 +18,10 @@
 # mogul_quarantine/ (each with a tiktok/ folder inside).
 # base = "/mnt/STORAGE1/tiktok-archiver"
 
+# Category folders: mogul_library/tiktok/aigen/<account id>/
+# After turning this on (or off), run "mogul.py tiktok move".
+# folder_template = "{category}/{uid19}"
+
 # Cookies default to mogul_userdata/tiktok/cookies.txt; only set this to
 # keep them somewhere else.
 # cookies = "/home/you/tiktok_metadata/cookies.txt"

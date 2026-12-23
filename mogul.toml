@@ -102,6 +102,10 @@ cookies = ""
 #   {handle}    current handle (changes!)   aiart_jp
 #   {category}  primary category            aigen
 # {uid19} is the default because handles change and IDs don't.
+# For category folders (mogul_library/tiktok/aigen/<id>/), put
+#   folder_template = "{category}/{uid19}"
+# in mogul.local.toml (above [tiktok.drives]), then run "mogul.py tiktok move".
+# The review pile and quarantine never get category folders.
 folder_template = "{uid19}"
 
 # Filename for each video, extension added automatically. Tokens:

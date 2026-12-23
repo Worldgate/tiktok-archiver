@@ -2,13 +2,14 @@
 
 Use it after changing [tiktok.drives] (moving categories to another
 drive), after changing an account's primary category, or after
-changing folder_template. Blocked accounts go to the blocked folder.
+changing folder_template (e.g. turning category folders on or off).
+Blocked accounts go to the blocked folder.
 
 Also how files get in during migration: drop them in any drive's
 mogul_incoming/tiktok/<account id>/ and run move; it checks every drive.
 
 For each account it looks for the account's folder (plain or zero-padded
-ID, either works) in every drive's library, blocked and incoming folders
+ID, directly inside or in a category folder) in every drive's library, blocked and incoming folders
 (and the likes review pile),
 plus any --from folders you give (e.g. a drive you've already taken out
 of the settings), and moves the files into the folder the settings point
@@ -171,6 +172,9 @@ def unknown_incoming(s, cat):
             path = os.path.join(root, name)
             if not os.path.isdir(path) or name.startswith("."):
                 continue
+            if not naming.is_id_folder(name):  # a category folder: look inside
+                out += [p for uid, p in naming.id_folders(root)
+                        if os.path.dirname(p) == path and uid not in known and files_in(p)]
             uid = name.split("_", 1)[0].lstrip("0") or "0"
             if uid.isdigit() and uid in known:
                 continue
@@ -218,16 +222,29 @@ def run(args, config):
             if a in tpl and alt not in templates:
                 templates.append(alt)
 
+    # Every ID folder on disk, so one in the wrong category folder (or none)
+    # is found too. Not inside the review pile's category folders: those
+    # are for "keep".
+    on_disk = {}  # uid -> [(folder, root)]
+    for root in roots:
+        for uid, folder in naming.id_folders(root):
+            if "_" in os.path.basename(folder):
+                continue
+            if root == s.review_dir and os.path.dirname(folder) != root:
+                continue
+            on_disk.setdefault(uid, []).append((folder, root))
+
     plan = []  # (account, src, dst, root)
     for acc in accs:
         target = naming.account_folder(s, acc)
-        for root in roots:
-            for tpl in templates:
-                folder = naming.account_folder(s, acc, base=root, template=tpl)
-                if os.path.abspath(folder) == os.path.abspath(target):
-                    continue
-                for src in files_in(folder):
-                    plan.append((acc, src, os.path.join(target, os.path.basename(src)), root))
+        places = [(naming.account_folder(s, acc, base=root, template=tpl), root)
+                  for root in roots for tpl in templates
+                  if root != s.review_dir or "{category}" not in tpl]
+        for folder, root in places + on_disk.get(acc.uid, []):
+            if os.path.abspath(folder) == os.path.abspath(target):
+                continue
+            for src in files_in(folder):
+                plan.append((acc, src, os.path.join(target, os.path.basename(src)), root))
     # one file can match more than one way; keep the first
     seen, unique = set(), []
     for item in plan:

@@ -406,6 +406,14 @@ tools/
   `--keep-duplicates` leaves them); CONFLICT (differs) stays put. Removes emptied
   folders. scan reports files in the wrong place as MISPLACED (not
   MISSING). `tag --primary` prints a move hint when the folder changes.
+  Since 2026-12-22 it also indexes every ID folder on disk, directly in a
+  root or one category folder down (`naming.id_folders`), so turning
+  `folder_template = "{category}/{uid19}"` on/off or `tag --primary` needs
+  no `--old-template`. Review pile and quarantine use
+  `naming.flat_template` (never a category folder: `keep --sorted` reads
+  pile subfolders as categories). Default template is still `{uid19}`;
+  Mavrick turns category folders on in mogul.local.toml when he brings
+  vetted accounts back.
   Tested across two filesystems (/dev/shm vs disk). Finds folders named
   with the plain ID or the zero-padded one, whichever the template uses.
 - **block** (decided 2026-11-07, Mavrick's whittling workflow): block

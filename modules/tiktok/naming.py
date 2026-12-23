@@ -45,6 +45,48 @@ def account_folder(settings, account, base=None, template=None):
     return os.path.join(base, rel)
 
 
+def flat_template(settings):
+    """folder_template without its category folder: "{category}/{uid19}" ->
+    "{uid19}". The review pile (no category yet) and quarantine (must stay
+    findable when the category changes) use this."""
+    parts = [p for p in settings.folder_template.split("/") if "{category}" not in p]
+    return "/".join(parts) or "{uid19}"
+
+
+def quarantine_home(settings, account):
+    """Where an account's quarantined files go: never in a category folder."""
+    return account_folder(settings, account, settings.quarantine_for(account.category),
+                          flat_template(settings))
+
+
+def id_folders(root):
+    """Account folders in `root`: [(ID, path)], directly inside it or one
+    folder down (category folders: root/aigen/<id>). Plain or padded IDs."""
+    def subfolders(folder):
+        try:
+            with os.scandir(folder) as it:
+                return sorted((e.name, e.path) for e in it
+                              if not e.name.startswith(".") and e.is_dir(follow_symlinks=False))
+        except OSError:
+            return []
+
+    out = []
+    for name, path in subfolders(root):
+        if is_id_folder(name):
+            out.append((folder_id(name), path))
+        else:
+            out += [(folder_id(n), p) for n, p in subfolders(path) if is_id_folder(n)]
+    return out
+
+
+def is_id_folder(name):
+    return name.isascii() and name.split("_", 1)[0].isdigit()  # also "<uid>_<handle>"
+
+
+def folder_id(name):
+    return name.split("_", 1)[0].lstrip("0") or "0"
+
+
 def video_filename(settings, vid, video, ext):
     yyyy, mm, dd = upload_date(video.get("listing"))
     stem = settings.filename_template.format(yyyy=yyyy, mm=mm, dd=dd, id=vid)
@@ -54,8 +96,9 @@ def video_filename(settings, vid, video, ext):
 def file_path(settings, account, video):
     """Where a recorded file should be right now (library or quarantine)."""
     f = video["file"]
-    base = settings.quarantine_for(account.category) if f.get("location") == "quarantine" else None
-    return os.path.join(account_folder(settings, account, base), f["filename"])
+    folder = (quarantine_home(settings, account) if f.get("location") == "quarantine"
+              else account_folder(settings, account))
+    return os.path.join(folder, f["filename"])
 
 
 def safe(text):

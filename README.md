@@ -134,6 +134,19 @@ To move a category to another drive later, change its line and run
 tell move where to look: `move --from /mnt/OLD/tiktok-archiver/mogul_library/tiktok`.
 Nothing is ever overwritten.
 
+### Category folders
+
+To have the library sort itself (`mogul_library/tiktok/aigen/<id>/`), add
+this to `mogul.local.toml`, above `[tiktok.drives]`:
+
+```toml
+folder_template = "{category}/{uid19}"
+```
+
+Then run `mogul.py tiktok move`. New downloads go to the right category
+folder. After changing an account's main category (`tag --primary`), run
+`move --name ID` and its folder follows.
+
 ## Blocking accounts
 
 When an account turns into product ads (or anything you don't want):

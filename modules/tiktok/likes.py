@@ -237,11 +237,12 @@ class DoneLog:
 # ─── the review pile ────────────────────────────────────────────────────
 
 def review_folder(s, uid, handle=None):
-    """<review folder>/<account id> (named with folder_template, so move
+    """<review folder>/<account id> (folder_template minus any category folder, so move
     and keep find it the same way as any other folder)."""
     stub = SimpleNamespace(uid=str(uid), handle=handle or str(uid),
                            category="unsorted", blocked=False)
-    return naming.account_folder(s, stub, base=s.review_dir)
+    return naming.account_folder(s, stub, base=s.review_dir,
+                                 template=naming.flat_template(s))
 
 
 def category_folders(s):
