@@ -364,7 +364,7 @@ tools/
   PreviewType 1 yet played), so nothing is decided from them. Episode IDs
   aren't in episode order (E3's ID < E2's): sort by number. Actions:
   `dramas` (list), `--name X [--refresh]`, `--creator WHO` (@handle,
-  numeric ID or MS4w secUid; handle → secUid via creators.json or yt-dlp's
+  numeric ID or MS4w secUid; handle or ID → secUid via creators.json, the profile page, or yt-dlp's
   `channel_id` of the newest video) lists their series, `--get X`
   refreshes the episode list then downloads (`--no-list` skips the API),
   `--creator WHO --get [TEXT]` all/matching series. `--update` (2026-12-12) re-lists every

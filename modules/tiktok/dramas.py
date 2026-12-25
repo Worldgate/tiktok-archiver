@@ -361,7 +361,8 @@ def resolve_creator(s, dcat, who, yt, timeout, api=None):
         return uid, c["sec_uid"]
     print(f"Looking up {who} ...")
     # Their profile page carries the secUid, even with no normal videos.
-    if api is not None and not who.isdigit():
+    # tiktok.com/@<numeric ID> works too.
+    if api is not None:
         try:
             info = api.profile(who)
             dcat.note_creator(info)
@@ -374,7 +375,8 @@ def resolve_creator(s, dcat, who, yt, timeout, api=None):
     entries = (res.get("dump") or {}).get("entries") or []
     if not entries:
         sys.exit(f"Couldn't look up {who}: {res.get('error') or 'no videos to read it from'}. "
-                 "Pass the secUid (MS4w...) instead; it's in the creator's drama_list "
+                 + ("Try their @handle. " if who.isdigit() else "")
+                 + "You can also pass the secUid (MS4w...); it's in the creator's drama_list "
                  "request in your browser.")
     info, reason, _ = yt.video_info(video_url(entries[0]["id"], who.lstrip("@")), timeout)
     sec = (info or {}).get("channel_id")
