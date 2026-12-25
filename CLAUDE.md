@@ -477,6 +477,16 @@ TikTok yet.
   rarely the audio. Watch out for trending sounds shared by unrelated
   videos (false matches: combine with duration / original-sound only) and
   pitch-shifted or sped-up reposts.
+- **Drama origin tracing** (idea, 2026-12-25): find which channel posted a
+  drama first, for a possible video series ("send me your drama channels
+  and I'll find who made them... maybe"). Cheap first pass: same episode
+  count + total length (within ~5s) across channels, from the saved series
+  JSONs. Then audio-fingerprint one or two episodes per series, not all of
+  them. Upload time is in the ID (`int(id) >> 32` = unix time), so
+  "earliest" doesn't depend on when we first saw it. Earliest known is not
+  proof of the maker; dubs change the audio. Test case: @dramaway_ca1
+  (7694875205324588053), 508 series / 32,341 episodes in 74 days, 9 series
+  posted twice.
 - **Weekly full listing** (offered 2026-11-07, not decided): dormant
   "nothing new" checks skip the full listing, so deletions on quiet
   accounts are never noticed. A `full_every` days setting would force a
