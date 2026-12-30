@@ -82,6 +82,13 @@ drama_page_delay_max = 2
 # again (0 = always ask). Series with every episode downloaded aren't
 # asked again at all. --refresh fetches regardless.
 drama_list_max_age = 24
+# dramas --get: when TikTok says slow down (429), wait this many minutes and
+# try the same thing again. Still refused = the next number. After the last
+# one the run stops cleanly. It starts over at the first number once TikTok
+# answers. [] = stop right away.
+drama_wait_minutes = [10, 30, 60, 120]
+# TikTok status numbers that also mean "slow down" (HTTP 429 always does).
+drama_limit_codes = [100004, 10009]
 
 # These three default to mogul_userdata/tiktok/ (leave them "" for that).
 # Only set them to put something elsewhere.

@@ -219,12 +219,18 @@ PERMANENT = {
 }
 
 
+RATE_LIMITED = "HTTP 429 — rate limited, retry later"
+
+
 def classify_video_error(returncode, text, url=""):
     """Returns (reason, level). level "video" = skip just this video;
     "account" = something wrong with the account or connection, counts
     toward flagging. Unknown errors count as "video" so one odd failure
     doesn't freeze a whole account."""
     t = text.lower()
+    # First, so a video ID with 404 in it can't be taken for a deleted video.
+    if "http error 429" in t or "too many requests" in t:
+        return RATE_LIMITED, "account"
     if "/photo/" in url.lower() or "/photo/" in t or "no video formats found" in t:
         return "photo post — not a video", "video"
     if "does not exist" in t or "404" in t:

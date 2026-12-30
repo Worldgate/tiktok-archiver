@@ -29,6 +29,11 @@ DEFAULTS = {
     # Reuse a saved series/episode list for this many hours before asking
     # TikTok again (0 = always ask). --refresh ignores it.
     "drama_list_max_age": 24,
+    # dramas --get: minutes to wait each time TikTok says slow down, one
+    # after the other, before the run stops ([] = stop right away).
+    "drama_wait_minutes": [10, 30, 60, 120],
+    # TikTok status numbers that mean "slow down" (HTTP 429 always does).
+    "drama_limit_codes": [100004, 10009],
     # Empty = inside mogul_userdata/tiktok/, the private folder for
     # anything tied to this user (never goes to GitHub).
     "state": "",

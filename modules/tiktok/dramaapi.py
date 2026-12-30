@@ -20,13 +20,33 @@ down. The play/download addresses in the replies are never used.
 """
 
 import http.cookiejar
+import datetime
 import json
 import os
 import re
+import time
 
 
 class ApiError(Exception):
     pass
+
+
+class RateLimited(ApiError):
+    """TikTok said to slow down (HTTP 429, or one of drama_limit_codes)."""
+
+
+def with_waits(call, minutes):
+    """Run call(). Each time TikTok says slow down, wait the next number of
+    minutes and run it again; out of waits = the RateLimited goes through."""
+    for m in minutes:
+        try:
+            return call()
+        except RateLimited as e:
+            back = datetime.datetime.now() + datetime.timedelta(minutes=m)
+            print(f"\n  TikTok said slow down ({e}). Waiting {m:g} min, trying again at "
+                  f"{back:%H:%M} (Ctrl+C to stop)", flush=True)
+            time.sleep(m * 60)
+    return call()
 
 
 USER_DRAMAS = "https://www.tiktok.com/api/drama/user/drama_list/"
@@ -34,13 +54,18 @@ EPISODES = "https://www.tiktok.com/api/drama/episode/item_list/"
 
 
 class DramaApi:
-    def __init__(self, settings, use_cookies=True, timeout=None):
+    def __init__(self, settings, use_cookies=True, timeout=None, waits=(), stop_on_limit=False):
+        """waits = minutes to wait after each refusal (none = give up at once).
+        stop_on_limit = a refusal should end the run (see dramas.py), instead
+        of carrying on with saved lists."""
         try:
             from curl_cffi import requests
         except ImportError:
             raise ApiError("curl_cffi isn't installed. It comes with "
                            'pip install "yt-dlp[default,curl-cffi]" (is your venv active?)')
         self.s = settings
+        self.waits = list(waits)
+        self.stop_on_limit = stop_on_limit
         self.timeout = timeout or settings.timeout
         self.session = requests.Session(impersonate=settings.drama_impersonate or "chrome")
         self.logged_in = False
@@ -58,6 +83,10 @@ class DramaApi:
                         self.logged_in = True
 
     def _get(self, url, params):
+        # Waiting happens per page, so pages already fetched aren't lost.
+        return with_waits(lambda: self._get_once(url, params), self.waits)
+
+    def _get_once(self, url, params):
         base = {"aid": "1988", "app_name": "tiktok_web", "device_platform": "web_pc",
                 "region": "US", "language": "en"}
         base.update(params)
@@ -66,6 +95,8 @@ class DramaApi:
                                  headers={"Referer": "https://www.tiktok.com/"})
         except Exception as e:  # curl_cffi raises its own error types
             raise ApiError(f"connection failed: {e}")
+        if r.status_code == 429:
+            raise RateLimited("HTTP 429")
         if r.status_code != 200:
             raise ApiError(f"HTTP {r.status_code}")
         if not (r.text or "").strip():
@@ -76,7 +107,9 @@ class DramaApi:
             raise ApiError("reply wasn't JSON (TikTok may want the signed request after all)")
         code = data.get("statusCode", data.get("status_code", 0))
         if code:
-            raise ApiError(f"TikTok status {code}: {data.get('status_msg') or data.get('statusMsg') or ''}".strip())
+            limited = str(code) in [str(c) for c in self.s.drama_limit_codes]
+            raise (RateLimited if limited else ApiError)(
+                f"TikTok status {code}: {data.get('status_msg') or data.get('statusMsg') or ''}".strip(": "))
         return data
 
     def _pages(self, url, params, key, count, pause=None):
@@ -95,6 +128,9 @@ class DramaApi:
                 pause()
 
     def profile(self, handle):
+        return with_waits(lambda: self._profile_once(handle), self.waits)
+
+    def _profile_once(self, handle):
         """{uid, handle, sec_uid, nickname} from a creator's profile page,
         which carries the secUid even when the account has no normal videos.
         Raises ApiError if the page doesn't have it."""
@@ -104,6 +140,8 @@ class DramaApi:
                                  headers={"Referer": "https://www.tiktok.com/"})
         except Exception as e:
             raise ApiError(f"connection failed: {e}")
+        if r.status_code == 429:
+            raise RateLimited("profile page: HTTP 429")
         if r.status_code != 200:
             raise ApiError(f"profile page: HTTP {r.status_code}")
         page = r.text or ""

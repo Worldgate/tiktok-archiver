@@ -216,7 +216,7 @@ fetches what's new, and folders you deleted don't come back.
 | `move` | Move files in from every drive's incoming folder, or to a new drive after a settings change (`--from`, `--dry-run`) |
 | `sort` | Take account folders out of the library into `mogul_sorted/<category>/<id>/` on the same drive (`--category`, `--name`, `--to FOLDER`, `--from`, `--dry-run`). Bring some back: `move --from .../mogul_sorted/aigen --name ID` |
 | `likes` | Every export in `mogul_userdata/tiktok/exports/` (or `--file EXPORT`: the .zip, the .txt or the .json) → review pile, one folder per new account; skips archived and blocked accounts (`--source`, `--limit`, `--oldest`, `--retry-dead`, `--dry-run`) |
-| `dramas` | Index of the mini dramas you've watched, from your exports (`--list` your saved drama channels, `--name` one series, `--get SERIES` downloads the episodes that play for free, `--retry`) |
+| `dramas` | Index of the mini dramas you've watched, from your exports (`--list` your saved drama channels, `--name` one series, `--get SERIES` downloads the episodes that play for free and waits when TikTok says slow down, `--retry`) |
 | `review` | What's in the review pile, most recently liked first (`--name`, `--verbose`, `--clean`) |
 | `keep ID --category x` | Add an account from the review pile and move its files into the library; then `update` + `download` for the rest. `keep --sorted` does every account you dragged into a category folder in the pile; `keep --archived` does every account in the pile that's already in the catalog (videos already in the library → that drive's duplicates folder) |
 | `import-old --from PATH` | Import the old scripts' accounts, listings and skips (`--category`, `--dumps`, `--dry-run`) |

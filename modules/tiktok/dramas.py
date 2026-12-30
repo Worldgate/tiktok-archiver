@@ -27,7 +27,9 @@ Where the series and episodes come from:
                                (--get TEXT with --creator: only matching titles)
 
 --get only gets what plays for you: each episode is fetched by yt-dlp
-through its normal video ID, like any public video. Whatever TikTok won't
+through its normal video ID, like any public video. When TikTok says slow
+down (429), it waits (drama_wait_minutes) and tries the same thing again;
+still refused after the last wait = the run stops cleanly. Whatever TikTok won't
 serve is marked "failed" with the reason, not retried unless --retry.
 
 The old index (mogul_userdata/tiktok/dramas.json) is moved into the new
@@ -45,11 +47,11 @@ import zipfile
 from mogul_core import store
 
 from .common import days_ago, elapsed, pause, setup, write_report, ytdlp_escape, ltr
-from .dramaapi import ApiError, DramaApi, episode_fields, series_fields
+from .dramaapi import ApiError, DramaApi, RateLimited, episode_fields, series_fields, with_waits
 from .download import find_downloaded
 from .listing import metadata
 from .media import ProbeError, describe
-from .ytdlp import Ytdlp, tiktok_url, video_url
+from .ytdlp import RATE_LIMITED, Ytdlp, tiktok_url, video_url
 
 HEADER_RE = re.compile(r"^>>>\s*Watch History for (.*?):?\s*$")
 LINE_RE = re.compile(r"^\[(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)(?: UTC)?\]\s*(\S+)")
@@ -369,6 +371,8 @@ def resolve_creator(s, dcat, who, yt, timeout, api=None):
             dcat.note_creator(info)
             dcat.save_creators()
             return info["uid"] or None, info["sec_uid"]
+        except RateLimited:
+            raise
         except ApiError as e:
             print(f"  profile page didn't help ({e}); trying a video instead")
     # Else ask yt-dlp: the newest video of the account carries the secUid.
@@ -412,6 +416,8 @@ def list_creator(s, dcat, api, who, yt, timeout, refresh=False, label=None):
         rows = api.creator_series(sec, pause=lambda: pause(s.drama_page_delay_min,
                                                            s.drama_page_delay_max))
     except ApiError as e:
+        if api.stop_on_limit and isinstance(e, RateLimited):
+            raise
         c = dcat.creators().get(uid) if uid else None
         if c and c.get("series"):
             print(f"TikTok didn't give the series list ({e}); using the "
@@ -447,6 +453,8 @@ def refresh_episodes(s, dcat, api, data):
         items = api.episodes(data["series"]["drama_id"],
                              pause=lambda: pause(s.drama_page_delay_min, s.drama_page_delay_max))
     except ApiError as e:
+        if api.stop_on_limit and isinstance(e, RateLimited):
+            raise
         return 0, str(e)
     new = merge_episodes(dcat, data, items)
     rename_numbered(s, data)
@@ -458,6 +466,14 @@ def refresh_episodes(s, dcat, api, data):
 # ─── the action ─────────────────────────────────────────────────────────
 
 def run(args, config):
+    try:
+        return run_action(args, config)
+    except RateLimited as e:
+        sys.exit(f"\nStopped: TikTok is still refusing ({e}). Everything so far is saved. "
+                 "Give it a few hours, then run the same command again.")
+
+
+def run_action(args, config):
     s, _ = setup(config)
     dcat = DramaCatalog(s)
     if args.list:
@@ -469,7 +485,9 @@ def run(args, config):
         nonlocal api
         if api is None:
             try:
-                api = DramaApi(s, use_cookies=not args.no_cookies, timeout=args.timeout)
+                api = DramaApi(s, use_cookies=not args.no_cookies, timeout=args.timeout,
+                               waits=s.drama_wait_minutes if args.get is not None else (),
+                               stop_on_limit=args.get is not None or args.update)
             except ApiError as e:
                 sys.exit(str(e))
             if not api.logged_in:
@@ -556,7 +574,15 @@ def update_creators(s, dcat, get_api, yt, timeout, args):
         if not c.get("sec_uid"):
             print("  no secUid saved; run dramas --creator once for this one")
             continue
-        sids = list_creator(s, dcat, get_api(), c["sec_uid"], yt, timeout, refresh=True, label=who)
+        try:
+            sids = list_creator(s, dcat, get_api(), c["sec_uid"], yt, timeout, refresh=True, label=who)
+        except RateLimited as e:
+            print(f"\nStopped: TikTok is still refusing ({e}). "
+                  f"Not checked: {len(creators) - n + 1} of {len(creators)} channel(s).")
+            if new_all:
+                # They're in the saved list now, so --update won't call them new again.
+                print("The new series above are saved. Download them later with: dramas --get <series id>")
+            return
         new = [x for x in sids if x not in before]
         new_all += new
         if new:
@@ -636,12 +662,54 @@ def show_series(s, data):
         print(f"  {num}  {vid}{seen}  {state}")
 
 
+def limited_before(e):
+    """Marked failed by an older version only because of a 429: try again."""
+    reason = ((e.get("failed") or {}).get("reason") or "").lower()
+    return "error 429" in reason or "too many requests" in reason
+
+
 def get(s, dcat, api, yt, sids, args):
+    """Download the series, waiting whenever TikTok says slow down. Still
+    refused after the last wait: write the report and stop."""
+    report = {"downloaded": [], "failed": [], "list_errors": []}
+    at = [0]
+    try:
+        get_series(s, dcat, api, yt, sids, args, report, at)
+    except RateLimited as e:
+        report["stopped"] = str(e)
+        left = sids[max(at[0] - 1, 0):]
+        print(f"\nStopped: TikTok is still refusing ({e}). Nothing was marked failed for it.")
+        print(f"{len(left)} series left. Give it a few hours, then:")
+        if args.update:
+            # --update only counts them as new once, so name them.
+            for sid in left:
+                print(f"  dramas --get {sid}")
+        else:
+            print("  run the same command again; it picks up where it stopped")
+    print(f"\nGot {len(report['downloaded'])}, failed {len(report['failed'])} "
+          "(not playable or not reachable; --retry tries them again)")
+    if report["list_errors"]:
+        print(f"Episode lists that failed: {len(report['list_errors'])} (see the report)")
+    write_report(s, "dramas", report)
+
+
+def get_series(s, dcat, api, yt, sids, args, report, at):
+    """The download loop. at[0] = number of the series it's on."""
     timeout = args.timeout or s.timeout
     dl_timeout = args.timeout or s.download_timeout or timeout
-    report = {"downloaded": [], "failed": [], "list_errors": []}
+
+    def limited(call):
+        """call() -> (result, reason); waits and repeats while it's a 429."""
+        def once():
+            result, reason = call()
+            if reason == RATE_LIMITED:
+                raise RateLimited("HTTP 429")
+            return result, reason
+        return with_waits(once, api.waits)
+
     start = time.monotonic()
     for si, sid in enumerate(sids, 1):
+        at[0] = si
         data = dcat.get(sid)
         ser = data["series"]
         head = f"[series {si}/{len(sids)}] " if len(sids) > 1 else ""
@@ -668,7 +736,10 @@ def get(s, dcat, api, yt, sids, args):
             else:
                 print(f"  episode list: {len(data['episodes'])} episodes ({new} new)")
         todo = [(vid, e) for vid, e in sorted(data["episodes"].items(), key=episode_sort)
-                if not e.get("file") and (args.retry or not e.get("failed"))]
+                if not e.get("file") and (args.retry or not e.get("failed") or limited_before(e))]
+        if not todo and not skip_list and si < len(sids):
+            # Nothing to download = no pause below, so don't rush the next list.
+            pause(s.drama_page_delay_min, s.drama_page_delay_max)
         print(f"  {len(todo)} to try → {series_folder(s, data)}")
         for n, (vid, e) in enumerate(todo, 1):
             when = store.now()
@@ -683,7 +754,7 @@ def get(s, dcat, api, yt, sids, args):
             url = video_url(vid, ser.get("creator_handle") or "x")
             if not e.get("listed") or not ser.get("creator_uid"):
                 # Not from the drama list: one lookup for details and the creator.
-                info, reason, _ = yt.video_info(url, timeout)
+                info, reason = limited(lambda: yt.video_info(url, timeout)[:2])
                 if info is None:
                     fail(data, vid, reason, when, report)
                     dcat.save(data)
@@ -699,8 +770,8 @@ def get(s, dcat, api, yt, sids, args):
                     dcat.save_creators()
             folder = series_folder(s, data)
             os.makedirs(folder, exist_ok=True)
-            ok, reason, _, _ = yt.download(url, os.path.join(ytdlp_escape(folder), f"{vid}.%(ext)s"),
-                                           dl_timeout)
+            out = os.path.join(ytdlp_escape(folder), f"{vid}.%(ext)s")
+            ok, reason = limited(lambda: yt.download(url, out, dl_timeout)[:2])
             path = find_downloaded(folder, vid) if ok else None
             if path:
                 info = place(s, data, vid, path, when)
@@ -715,11 +786,6 @@ def get(s, dcat, api, yt, sids, args):
         folder = series_folder(s, data)
         if os.path.isdir(folder) and not os.listdir(folder):
             os.rmdir(folder)
-    print(f"\nGot {len(report['downloaded'])}, failed {len(report['failed'])} "
-          "(not playable or not reachable; --retry tries them again)")
-    if report["list_errors"]:
-        print(f"Episode lists that failed: {len(report['list_errors'])} (see the report)")
-    write_report(s, "dramas", report)
 
 
 def fail(data, vid, reason, when, report):

@@ -369,7 +369,13 @@ tools/
   numeric ID or MS4w secUid; handle or ID → secUid via creators.json, the profile page, or yt-dlp's
   `channel_id` of the newest video) lists their series, `--get X`
   refreshes the episode list then downloads (`--no-list` skips the API),
-  `--creator WHO --get [TEXT]` all/matching series. `--update` (2026-12-12) re-lists every
+  `--creator WHO --get [TEXT]` all/matching series. Rate limits (2026-12-30:
+  he hit 429, then a status he remembers as 10009, because a refused
+  episode list went straight on to the next series): with `--get`, HTTP 429
+  or a `drama_limit_codes` status waits `drama_wait_minutes` (10, 30, 60,
+  120) and repeats the same page/episode; after the last wait the run stops
+  with a report, nothing marked failed. Without `--get` it never waits.
+  Episodes marked failed by an old 429 are retried automatically. `--update` (2026-12-12) re-lists every
   creator in creators.json and reports series not in their saved list;
   `--update --get` downloads just those. `--creator all [--get]` = every creator in
   creators.json (saved lists reused while fresh). Saved lists are reused for
