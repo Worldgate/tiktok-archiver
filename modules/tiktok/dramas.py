@@ -14,6 +14,7 @@ Where the series and episodes come from:
     a creator's series, and a series' episodes with real episode numbers
 
   dramas                       list the series (exports read first)
+  dramas --list                your saved drama channels (offline)
   dramas --name TEXT           one series' episodes (ID or part of the title)
          [--refresh]           fetch its full episode list from TikTok first
   dramas --creator WHO         fetch a creator's series list and show it.
@@ -459,6 +460,8 @@ def refresh_episodes(s, dcat, api, data):
 def run(args, config):
     s, _ = setup(config)
     dcat = DramaCatalog(s)
+    if args.list:
+        return list_channels(dcat)
     merge_history(s, dcat)
     api = None
 
@@ -570,6 +573,35 @@ def update_creators(s, dcat, get_api, yt, timeout, args):
         return get(s, dcat, get_api(), yt, new_all, args)
     if new_all:
         print("Download them with: dramas --update --get")
+
+
+def list_channels(dcat):
+    """The saved drama channels and how much of each is here. Reads only
+    the saved files, never asks TikTok."""
+    creators = dcat.creators()
+    if not creators:
+        print(f"No drama channels saved in {dcat.creators_path}.\n"
+              "Add one with: dramas --creator @handle")
+        return
+    counts = {}
+    for sid, d in dcat.all().items():
+        uid = str(d["series"].get("creator_uid") or "")
+        c = counts.setdefault(uid, {"series": set(), "eps": 0, "have": 0, "failed": 0})
+        c["series"].add(sid)
+        c["eps"] += max(d["series"].get("episode_count") or 0, len(d["episodes"]))
+        c["have"] += sum(1 for e in d["episodes"].values() if e.get("file"))
+        c["failed"] += sum(1 for e in d["episodes"].values()
+                           if e.get("failed") and not e.get("file"))
+    print(f"{'channel':<26} {'id':<20} {'series':>6} {'episodes':>8} {'have':>7} "
+          f"{'failed':>7}  last checked")
+    rows = sorted(creators.items(), key=lambda x: (x[1].get("handle") or "").lower())
+    for uid, c in rows:
+        n = counts.get(uid, {"series": set(), "eps": 0, "have": 0, "failed": 0})
+        who = "@" + c["handle"] if c.get("handle") else "(no handle)"
+        series = len(n["series"] | set(c.get("series") or []))
+        print(f"{who:<26} {uid:<20} {series:>6} {n['eps']:>8} {n['have']:>7} "
+              f"{n['failed']:>7}  {(c.get('listed') or 'never')[:10]}")
+    print(f"\n{len(rows)} channel(s). Download one: dramas --creator <channel or id> --get")
 
 
 def print_list(s, dcat, sids, footer):
@@ -698,6 +730,8 @@ def fail(data, vid, reason, when, report):
 
 
 def add_arguments(p):
+    p.add_argument("--list", action="store_true",
+                   help="your saved drama channels, with series and episode counts (offline)")
     p.add_argument("--name", help="show one series (series ID or part of the title)")
     p.add_argument("--refresh", action="store_true",
                    help="fetch lists from TikTok even if saved ones are recent "

@@ -363,7 +363,9 @@ tools/
   series `isLimitedFree`) don't match what he sees (episodes 21+ showed
   PreviewType 1 yet played), so nothing is decided from them. Episode IDs
   aren't in episode order (E3's ID < E2's): sort by number. Actions:
-  `dramas` (list), `--name X [--refresh]`, `--creator WHO` (@handle,
+  `dramas` (list), `--list` (2026-12-30: saved channels with series/episode/
+  have/failed counts, offline; he downloads one channel at a time because
+  all of them in one run ends in 429), `--name X [--refresh]`, `--creator WHO` (@handle,
   numeric ID or MS4w secUid; handle or ID → secUid via creators.json, the profile page, or yt-dlp's
   `channel_id` of the newest video) lists their series, `--get X`
   refreshes the episode list then downloads (`--no-list` skips the API),
