@@ -232,7 +232,11 @@ tools/
   `accounts` in the report. Per-video work is `fetch_one()`, shared with
   the normal per-account mode.
 - **skipped**: groups skips by reason; `--retry` clears non-permanent ones
-  (`--all-reasons` for all, `--reason` to filter).
+  (`--all-reasons` for all, `--reason` to filter). `--fake-404` (also
+  `likes --retry-dead fake-404`): only videos marked "404 — video deleted"
+  whose ID contains 404. Until 2027-01-02 the error sorting looked for "404"
+  anywhere in yt-dlp's text, video ID included, so any error on those read
+  as deleted; now `ytdlp.has_code()` needs the number on its own.
 - **scan**: read-only. Matches files to accounts by numeric folder name
   (also old `<uid>_<handle>` incoming folders) or by video ID already in a
   listing. ADDED / ALREADY / RELINKED / CHANGED / DUPLICATE / MISPLACED /

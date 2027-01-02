@@ -23,7 +23,7 @@ from mogul_core.progress import fmt_duration
 from . import naming
 from .common import add_filters, elapsed, pause, setup, write_report, ytdlp_escape
 from .media import ProbeError, describe
-from .ytdlp import DISCARDED, PERMANENT, Ytdlp, video_url
+from .ytdlp import DISCARDED, PERMANENT, Ytdlp, maybe_fake_404, video_url
 
 
 def pending(acc):
@@ -375,6 +375,8 @@ def skipped(args, config):
     for acc in accs:
         for vid, v in acc.videos.items():
             sk = (v.get("status") or {}).get("skip")
+            if sk and args.fake_404 and not maybe_fake_404(vid, sk["reason"]):
+                continue
             if sk and want in sk["reason"].lower():
                 groups.setdefault(sk["reason"], []).append((acc, vid, v))
     if not groups:
@@ -399,7 +401,7 @@ def skipped(args, config):
             if "discard" not in want:
                 kept += len(items)  # your own deletions: only with --reason discarded
                 continue
-        elif reason in PERMANENT and not args.all_reasons:
+        elif reason in PERMANENT and not args.all_reasons and not args.fake_404:
             kept += len(items)
             continue
         for acc, vid, v in items:
@@ -434,5 +436,8 @@ def add_arguments(action, p):
                        help="clear the skips so download tries again")
         p.add_argument("--all-reasons", action="store_true",
                        help="with --retry: include permanent ones (deleted, private, photo posts)")
+        p.add_argument("--fake-404", action="store_true",
+                       help="only videos marked deleted that have 404 in their ID: an old "
+                            "bug may have mislabeled them")
         p.add_argument("--verbose", action="store_true", help="list every skipped video's link")
         p.add_argument("--dry-run", action="store_true", help="with --retry: just count")

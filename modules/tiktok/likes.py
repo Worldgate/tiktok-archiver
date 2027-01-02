@@ -54,7 +54,7 @@ from .download import adopt_file, find_downloaded, files_on_disk
 from .listing import merge, metadata
 from .media import ProbeError, describe
 from .move import account_duplicates_folder, move_file, numbered, remove_empty
-from .ytdlp import Ytdlp, video_url
+from .ytdlp import Ytdlp, maybe_fake_404, video_url
 
 REVIEW_SCHEMA = "mogul.tiktok.review"
 
@@ -369,7 +369,8 @@ def likes(args, config):
     for vid, lists in videos.items():
         d = done.get(vid)
         if d and not (args.retry_dead is not None and d.get("result") == DEAD
-                      and args.retry_dead.lower() in (d.get("reason") or "").lower()):
+                      and (maybe_fake_404(vid, d.get("reason")) if args.retry_dead == "fake-404"
+                           else args.retry_dead.lower() in (d.get("reason") or "").lower())):
             already += 1
             continue
         if vid in drama_ids:
@@ -933,7 +934,8 @@ def add_arguments(action, p):
                        help="start with the videos you liked longest ago (default: newest first)")
         p.add_argument("--retry-dead", nargs="?", const="", metavar="TEXT",
                        help="try dead videos again; with TEXT only those whose reason "
-                            "contains it (e.g. --retry-dead unknown)")
+                            "contains it (e.g. --retry-dead unknown); fake-404 = marked deleted "
+                            "but with 404 in the ID (an old bug)")
         p.add_argument("--timeout", type=int, help="seconds per yt-dlp call")
         p.add_argument("--dry-run", action="store_true", help="just count")
         p.add_argument("--no-cookies", action="store_true", help="don't use cookies.txt")

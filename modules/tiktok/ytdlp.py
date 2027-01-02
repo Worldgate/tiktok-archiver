@@ -185,17 +185,23 @@ class Ytdlp:
 
 # --- error sorting ---
 
+def has_code(t, code):
+    """Is this error number in the text on its own, not as digits inside an
+    ID? (Video 7723170404256320786 was "404 — video deleted" until 2027-01-02.)"""
+    return re.search(rf"\b{code}\b", t) is not None
+
+
 def classify_listing_error(returncode, text):
     t = text.lower()
     if "does not have any videos posted" in t:
         return "empty — no videos posted"
-    if "404" in t or "does not exist" in t:
+    if has_code(t, 404) or "does not exist" in t:
         return "404 — account not found or deleted"
     if "private" in t:
         return "account is private"
     if "login" in t or "cookie" in t:
         return "auth required — add cookies.txt"
-    if "502" in t:
+    if has_code(t, 502):
         return "HTTP 502 — rate limited, retry later"
     if "timeout" in t or "timed out" in t:
         return "connection timeout"
@@ -219,6 +225,15 @@ PERMANENT = {
 }
 
 
+VIDEO_404 = "404 — video deleted"
+
+
+def maybe_fake_404(vid, reason):
+    """Marked deleted, but its ID has 404 in it, so until 2027-01-02 any
+    error at all would have been read as "deleted". Worth one more try."""
+    return reason == VIDEO_404 and "404" in str(vid)
+
+
 RATE_LIMITED = "HTTP 429 — rate limited, retry later"
 
 
@@ -228,13 +243,12 @@ def classify_video_error(returncode, text, url=""):
     toward flagging. Unknown errors count as "video" so one odd failure
     doesn't freeze a whole account."""
     t = text.lower()
-    # First, so a video ID with 404 in it can't be taken for a deleted video.
     if "http error 429" in t or "too many requests" in t:
         return RATE_LIMITED, "account"
     if "/photo/" in url.lower() or "/photo/" in t or "no video formats found" in t:
         return "photo post — not a video", "video"
-    if "does not exist" in t or "404" in t:
-        return "404 — video deleted", "video"
+    if "does not exist" in t or has_code(t, 404):
+        return VIDEO_404, "video"
     if "copyright" in t:
         return "removed — copyright", "video"
     if "private" in t:
@@ -268,9 +282,9 @@ def classify_video_error(returncode, text, url=""):
         return "format unavailable", "video"
     if "login" in t or "cookie" in t:
         return "auth required — add cookies.txt", "account"
-    if "502" in t:
+    if has_code(t, 502):
         return "HTTP 502 — rate limited, retry later", "account"
-    if "503" in t:
+    if has_code(t, 503):
         return "HTTP 503 — service unavailable", "account"
     if "timeout" in t or "timed out" in t:
         return "connection timeout", "account"
